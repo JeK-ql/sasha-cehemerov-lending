@@ -11,8 +11,8 @@ const display = Montserrat({ subsets: ['latin', 'cyrillic'], weight: ['900'], va
 const oswald = Oswald({ subsets: ['latin', 'cyrillic'], weight: ['600', '700'], variable: '--font-oswald' });
 const mono = IBM_Plex_Mono({ subsets: ['latin', 'cyrillic'], weight: ['400'], variable: '--font-mono' });
 
-// Ціна з реєстру — під час акції (lib/promo.ts) опис для пошуковиків і
-// соцмереж показує ту саму суму, що й чекаут.
+// Ціна з реєстру — опис для пошуковиків і соцмереж показує ту саму суму,
+// що й чекаут.
 const teePrice = `${PRODUCTS.DROP01.price} ₴`;
 
 export const metadata: Metadata = {

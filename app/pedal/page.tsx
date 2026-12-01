@@ -38,7 +38,7 @@ async function remainingPedals(): Promise<number> {
 
 export const metadata: Metadata = {
   title: 'Димна Суміш - фузз-педаль Kosko FX × Саша Чемеров, лімітована серія 10 шт.',
-  // Ціна з реєстру — під час акції (lib/promo.ts) опис збігається з чекаутом.
+  // Ціна з реєстру — опис збігається з чекаутом.
   description:
     `Фузз-дисторшн «Димна Суміш» на основі схеми EarthQuaker Devices Hizumitas. Ручна робота, тираж 10 екземплярів. ${product.price} ₴, доставка по Україні та за кордон.`,
   alternates: { canonical: '/pedal' },

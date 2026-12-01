@@ -8,7 +8,6 @@ import {
   variantKeys,
   DEFAULT_PRODUCT_ID,
 } from '../products';
-import { BLACK_FRIDAY } from '../promo';
 
 describe('реєстр товарів', () => {
   it('містить рівно два товари з унікальними id і шляхами', () => {
@@ -42,7 +41,7 @@ describe('реєстр товарів', () => {
     expect(p.maxPerOrder).toBe(1);
     expect(p.showVariantPicker).toBe(false);
     expect(p.path).toBe('/pedal');
-    // Сама ціна — в блоці «Чорна пʼятниця» нижче.
+    expect(p.price).toBe(13000);
     // Модалка — крок оплати: без опису, лише компактна таблиця характеристик.
     // expect(p.description).toBeUndefined();
     expect(p.specs?.map((s) => s.label)).toEqual([
@@ -136,29 +135,5 @@ describe('бренд товару', () => {
   it('у кожного товару свій бренд: футболку випускає артист, педаль зібрала Kosko FX', () => {
     expect(PRODUCTS.DROP01.brandName).toBe('Sasha Chemerov × Димна Суміш');
     expect(PRODUCTS.PEDAL01.brandName).toBe('Kosko FX × Саша Чемеров');
-  });
-});
-
-describe('Чорна пʼятниця (lib/promo.ts)', () => {
-  it('футболка: 2300 з перекресленою 2600 під час акції, 2600 без неї', () => {
-    const p = PRODUCTS.DROP01;
-    if (BLACK_FRIDAY) {
-      expect(p.price).toBe(2300);
-      expect(p.oldPrice).toBe(2600);
-    } else {
-      expect(p.price).toBe(2600);
-      expect(p.oldPrice).toBeUndefined();
-    }
-  });
-
-  it('педаль: 8500 з перекресленою 13000 під час акції, 13000 без неї', () => {
-    const p = PRODUCTS.PEDAL01;
-    if (BLACK_FRIDAY) {
-      expect(p.price).toBe(8500);
-      expect(p.oldPrice).toBe(13000);
-    } else {
-      expect(p.price).toBe(13000);
-      expect(p.oldPrice).toBeUndefined();
-    }
   });
 });
