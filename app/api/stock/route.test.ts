@@ -21,14 +21,14 @@ describe('GET /api/stock', () => {
   });
 
   it.each(['?product=DROP01', ''])(
-    'DROP01 (%j) — залишок із бази, розмір поза реєстром не показується',
+    'DROP01 (%j) — залишок із бази',
     async (query) => {
       vi.mocked(getDb).mockResolvedValue(
         fakeDb(
           [
             {
               _id: 'DROP01',
-              stock: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, 'СЕРЕДНІЙ ЛОНГ': 2, ВЕЛИКИЙ: 0, МАШИНА: 2 },
+              stock: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, 'СЕРЕДНІЙ ЛОНГ': 1, ВЕЛИКИЙ: 0, МАШИНА: 2 },
             },
           ],
           [],
@@ -40,6 +40,7 @@ describe('GET /api/stock', () => {
       expect(res.body).toEqual({
         МАЛЕНЬКИЙ: false,
         СЕРЕДНІЙ: false,
+        'СЕРЕДНІЙ ЛОНГ': true,
         ВЕЛИКИЙ: false,
         МАШИНА: true,
       });

@@ -239,7 +239,7 @@ describe('POST /api/checkout — футболка DROP01 «too much яром»',
   const tee = (sizes: Record<string, number>) =>
     form({
       productId: 'DROP01',
-      sizes: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, ВЕЛИКИЙ: 0, МАШИНА: 0, ...sizes },
+      sizes: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, 'СЕРЕДНІЙ ЛОНГ': 0, ВЕЛИКИЙ: 0, МАШИНА: 0, ...sizes },
     });
   const teeStock = () =>
     (inventoryDocs.find((d) => d._id === 'DROP01') as { stock: Record<string, number> }).stock;
@@ -247,7 +247,7 @@ describe('POST /api/checkout — футболка DROP01 «too much яром»',
   beforeEach(() => {
     inventoryDocs.push({
       _id: 'DROP01',
-      stock: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, ВЕЛИКИЙ: 0, МАШИНА: 2 },
+      stock: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, 'СЕРЕДНІЙ ЛОНГ': 0, ВЕЛИКИЙ: 0, МАШИНА: 2 },
     });
   });
 
@@ -258,6 +258,14 @@ describe('POST /api/checkout — футболка DROP01 «too much яром»',
     expect(res.body.amount).toBe(5200);
     expect(res.body.productName).toEqual(['Футболка - too much яром too much долиною (МАШИНА)']);
     expect(teeStock().МАШИНА).toBe(0);
+  });
+
+  it('СЕРЕДНІЙ ЛОНГ: остання штука продається, другу вже не купити', async () => {
+    teeStock()['СЕРЕДНІЙ ЛОНГ'] = 1;
+
+    expect((await checkout(tee({ 'СЕРЕДНІЙ ЛОНГ': 1 }))).status).toBe(200);
+    expect((await checkout(tee({ 'СЕРЕДНІЙ ЛОНГ': 1 }))).status).toBe(409);
+    expect(teeStock()['СЕРЕДНІЙ ЛОНГ']).toBe(0);
   });
 
   it('понад залишок — 409 з назвою розміру, склад не міняється', async () => {

@@ -12,9 +12,8 @@ export function YaromHeader() {
         height={140}
         className={styles.logo}
       />
-      <span className={`${styles.drop} mono`}>
-        DROP 01 // МАЛЕНЬКИЙ · СЕРЕДНІЙ · ВЕЛИКИЙ · МАШИНА
-      </span>
+      {/* Пʼять розмірів переліком не влазять, тому діапазон. */}
+      <span className={`${styles.drop} mono`}>DROP 01 // МАЛЕНЬКИЙ — МАШИНА</span>
     </header>
   );
 }

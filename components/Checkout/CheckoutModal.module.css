@@ -493,10 +493,15 @@
 .segBtn[data-active='true'] { background: var(--ck-cta-bg); color: var(--ck-cta-text); }
 .segBtn:not([data-active='true']):active { transform: scale(0.97); }
 .segBtn:disabled { opacity: .45; cursor: not-allowed; }
-/* Чотири довгі назви («МАЛЕНЬКИЙ ×2») в один рядок на телефоні не влазять. */
-.sizeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 480px) {
-  .sizeGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Розміри «too much яром»: пʼять кнопок в один ряд на телефоні не влазять.
+   Перші три по третині, решта дві по половині, тож ряди мають спільні краї. */
+.sizeGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sizeGrid > .segBtn { grid-column: span 2; line-height: 1.05; text-wrap: balance; }
+.sizeGrid > .segBtn:nth-child(n + 4) { grid-column: span 3; }
+@media (min-width: 560px) {
+  .sizeGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .sizeGrid > .segBtn,
+  .sizeGrid > .segBtn:nth-child(n + 4) { grid-column: auto; }
 }
 /* Підпис під назвою розпроданого розміру. */
 .soldOut { display: block; font-size: 8px; letter-spacing: .08em; color: var(--ck-error); }

@@ -38,9 +38,9 @@ describe('реєстр товарів', () => {
     }
   });
 
-  it('футболка: чотири розміри від маленького до машини, до 10 шт., пікер варіантів увімкнено', () => {
+  it('футболка: пʼять розмірів від маленького до машини, до 10 шт., пікер варіантів увімкнено', () => {
     const p = PRODUCTS.DROP01;
-    expect(variantKeys(p)).toEqual(['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'ВЕЛИКИЙ', 'МАШИНА']);
+    expect(variantKeys(p)).toEqual(['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'СЕРЕДНІЙ ЛОНГ', 'ВЕЛИКИЙ', 'МАШИНА']);
     expect(p.maxPerOrder).toBe(10);
     expect(p.showVariantPicker).toBe(true);
     expect(p.path).toBe('/too-much-yarom');

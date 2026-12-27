@@ -1,7 +1,7 @@
 /**
  * Створює/оновлює документ складу товару (база shop, колекція inventory).
  *
- * Запуск:  npm run seed:stock -- DROP01 18 11 15 3
+ * Запуск:  npm run seed:stock -- DROP01 18 11 2 15 3
  *          npm run seed:stock -- PEDAL01 10
  *          npm run seed:stock -- PEDAL01        (показує поточний стан)
  *          npm run seed:stock -- DROP02 10 10 10 12 12 12
