@@ -112,7 +112,7 @@ export default async function PedalPage({ searchParams }: { searchParams: Search
         exit={{ 'pedal-close': 'zine-drop', default: 'none' }}
         default="none"
       >
-        <main className={styles.page}>
+        <main className={styles.page} data-page="pedal">
           <h1 className={styles.srOnly}>
             Димна Суміш — фузз-педаль Kosko FX × Саша Чемеров, лімітована серія 10 екземплярів
           </h1>

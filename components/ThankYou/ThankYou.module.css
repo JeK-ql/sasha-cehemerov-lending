@@ -47,6 +47,17 @@
 /* Червоний головної на лаймі не проходить контраст — темніший акцент. */
 .scrim[data-theme='acid'] .close:hover { color: #8f1500; }
 
+/* Синя тема дропу: рівний фон без тернового вотермарку й веляра. */
+.scrim[data-theme='smoke'] { background: var(--page-bg); }
+.scrim[data-theme='smoke']::before { content: none; }
+.scrim[data-theme='smoke'] .head { color: var(--page-text); }
+.scrim[data-theme='smoke'] .sub,
+.scrim[data-theme='smoke'] .note,
+.scrim[data-theme='smoke'] .close { color: var(--page-muted); }
+.scrim[data-theme='smoke'] .close { font-size: 11px; }
+.scrim[data-theme='smoke'] .close:hover { color: var(--page-accent); }
+.scrim[data-theme='smoke'] .close:focus-visible { outline: 2px solid var(--page-text); }
+
 /* Лагідне затемнення вотермарку щоб текст читався. Накладаємо var(--bg)
    шар через ::before — простіше ніж намагатись керувати opacity самого
    background-image. */

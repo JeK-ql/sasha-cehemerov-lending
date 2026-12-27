@@ -38,13 +38,18 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           <h1 className={styles.srOnly}>
             Футболка «Димна Суміш 2017» і лонгслів «ОБожеМій» — мерч Sasha Chemerov × Димна Суміш
           </h1>
-          <Header caption={product.headerCaption} />
+          <Header />
           <ProductHero product={product} />
           <BuyOverlay />
           <PedalSticker />
           <Footer />
           {thankState && (
-            <ThankYou state={thankState} orderRef={orderRef} homePath={product.path} />
+            <ThankYou
+              state={thankState}
+              orderRef={orderRef}
+              homePath={product.path}
+              theme={product.checkoutTheme}
+            />
           )}
         </main>
       </ViewTransition>

@@ -19,27 +19,27 @@
 
 .kicker {
   font-size: 11px;
-  color: var(--grey);
+  color: var(--page-muted);
   margin-bottom: 10px;
 }
 
 .headline {
   font-size: clamp(30px, 8vw, 68px);
   line-height: 0.9;
-  color: var(--ink);
+  color: var(--page-text);
   max-width: 16ch;
 }
 
 .support {
   margin-top: 20px;
   max-width: 42ch;
-  color: var(--grey);
+  color: var(--page-muted);
   font-size: clamp(15px, 2.6vw, 17px);
   line-height: 1.5;
 }
 
-/* Єдина дія на екрані. Oswald 700 від 19px тримає білий текст на червоному в
-   категорії «великий текст» — WCAG 1.4.3 вимагає там 3:1, ця пара дає ~3.6:1. */
+/* Єдина дія на екрані. Підпис синій, а не білий: білий на світлому акценті не
+   читається, синій дає ~7:1. */
 .cta {
   margin-top: 32px;
   display: inline-flex;
@@ -49,8 +49,8 @@
   padding: 0 32px;
   border: none;
   cursor: pointer;
-  background: var(--red);
-  color: #fff;
+  background: var(--page-accent);
+  color: var(--page-bg);
   font-family: var(--font-oswald), sans-serif;
   font-weight: 700;
   text-transform: uppercase;
@@ -59,13 +59,13 @@
   transition: background 220ms var(--ease-out), transform 220ms var(--ease-out);
 }
 .cta:hover {
-  background: var(--ink);
+  background: var(--page-text);
 }
 .cta:active {
   transform: translateY(1px);
 }
 .cta:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--page-text);
   outline-offset: 3px;
 }
 
@@ -74,7 +74,7 @@
 .digest {
   margin-top: 24px;
   font-size: 10px;
-  color: var(--grey);
+  color: var(--page-muted);
   user-select: all;
 }
 

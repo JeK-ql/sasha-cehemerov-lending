@@ -1,31 +1,15 @@
-/* 3-column grid: empty | logo | drop-label.
-   The two 1fr side tracks always exist (even when .drop is display:none on
-   mobile), so the logo stays geometrically centred at every breakpoint. */
 .header {
   position: sticky; top: 0; z-index: 40;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
+  justify-content: center;
   align-items: center;
-  /* Верхній inset — з viewport-fit=cover темний хедер заповнює чубчик,
+  height: var(--header-h);
+  /* Верхній inset — з viewport-fit=cover хедер заповнює чубчик,
      а лого не ховається під ним у справжньому Safari. */
-  padding: calc(16px + env(safe-area-inset-top)) 24px 16px;
-  background: var(--ink);
+  padding: env(safe-area-inset-top) 24px 0;
+  background: var(--page-bg);
 }
-/* logo.png recoloured to monochrome white for the dark header:
-   brightness(0) crushes the image to pure black, invert(1) flips it to white. */
-.logo {
-  grid-column: 2;
-  height: 40px; width: auto; display: block;
-  filter: brightness(0) invert(1);
-}
-.drop {
-  grid-column: 3;
-  justify-self: end;
-  font-size: 9px; color: var(--grey); text-align: right;
-  display: none;
-}
+.logo { height: 36px; width: auto; display: block; }
 @media (min-width: 768px) {
-  .header { padding: calc(18px + env(safe-area-inset-top)) 100px 18px; }
-  .logo { height: 50px; }
-  .drop { font-size: 10px; display: block; }
+  .logo { height: 48px; }
 }

@@ -36,10 +36,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#FAFAFA',
+  themeColor: '#081564',
   colorScheme: 'light',
-  // edge-to-edge: дозволяє env(safe-area-inset-*), щоб темний футер/хедер
-  // заповнювали home-indicator і чубчик на iPhone (інакше знизу біла смуга).
+  // edge-to-edge: дозволяє env(safe-area-inset-*), щоб футер і хедер
+  // заповнювали home-indicator і чубчик на iPhone.
   viewportFit: 'cover',
 };
 

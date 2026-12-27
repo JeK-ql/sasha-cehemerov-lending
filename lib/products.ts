@@ -91,8 +91,6 @@ export interface Product {
   brandName: string;
   /** Назва позиції у платежі й фіскальному чеку WayForPay. */
   paymentName: string;
-  /** Рядок під логотипом у хедері. */
-  headerCaption: string;
   price: number;
   currency: 'UAH';
   sku: string;
@@ -151,7 +149,6 @@ export const PRODUCTS: Record<ProductId, Product> = {
     name: 'too much яром too much долиною',
     brandName: 'Sasha Chemerov × Димна Суміш',
     paymentName: 'Футболка - too much яром too much долиною',
-    headerCaption: 'DROP 01 // МАЛЕНЬКИЙ · СЕРЕДНІЙ · ВЕЛИКИЙ · МАШИНА',
     price: 2600,
     currency: 'UAH',
     sku: 'DROP01-OVERSIZE',
@@ -181,7 +178,6 @@ export const PRODUCTS: Record<ProductId, Product> = {
     name: 'Димна Суміш',
     brandName: 'Kosko FX × Саша Чемеров',
     paymentName: 'Педаль Kosko FX × Саша Чемеров - Димна Суміш',
-    headerCaption: 'ДИМНА СУМІШ // LIMITED 10',
     price: 13000,
     currency: 'UAH',
     sku: 'PEDAL01-DYMNA-SUMISH',
@@ -224,7 +220,6 @@ export const PRODUCTS: Record<ProductId, Product> = {
     name: 'Футболка й лонгслів «Димна Суміш»',
     brandName: 'Sasha Chemerov × Димна Суміш',
     paymentName: 'Мерч Димна Суміш',
-    headerCaption: 'ФУТБОЛКА · ЛОНГСЛІВ',
     // Кожен варіант має власну ціну; це поле лише вимагає тип Product.
     price: 2600,
     currency: 'UAH',

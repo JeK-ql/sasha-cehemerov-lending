@@ -16,7 +16,7 @@ export default function MaintenancePage() {
 
   return (
     <main className={styles.page}>
-      <Header caption="" />
+      <Header />
 
       <section className={styles.content}>
         <h1 className={`${styles.headline} poster`}>Тимчасово не працюємо</h1>

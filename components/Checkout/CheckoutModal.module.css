@@ -126,6 +126,56 @@
   color: #0d0d0d;
 }
 
+/* Синя тема дропу термохром. Світла «тканинна» кнопка — той самий колір, що
+   й ярлик одягу. */
+.panel[data-theme='smoke'] {
+  --ck-bg: var(--page-bg);
+  --ck-text: var(--page-text);
+  --ck-line: var(--page-line);
+  --ck-soft: rgba(174, 184, 230, 0.6);
+  --ck-dim: var(--page-muted);
+  --ck-dim-border: var(--page-muted);
+  --ck-dim-border-hover: var(--page-text);
+  --ck-muted: var(--page-muted);
+  --ck-error: var(--page-accent);
+  --ck-cta-bg: #e8eaf0;
+  --ck-cta-text: #0b0d1c;
+  --ck-ac-bg: var(--page-bg);
+  --ck-ac-border: var(--page-muted);
+  --ck-ac-text: var(--page-text);
+  --ck-ac-line: var(--page-line);
+  --ck-ac-hover-bg: #e8eaf0;
+  --ck-ac-hover-text: #0b0d1c;
+  --ck-ac-head: var(--page-muted);
+}
+/* Дрібнішого за 11px у цій темі немає. */
+.panel[data-theme='smoke'] .orderMeta,
+.panel[data-theme='smoke'] .legend { font-size: 12px; }
+.panel[data-theme='smoke'] .fieldLabel,
+.panel[data-theme='smoke'] .fieldHint,
+.panel[data-theme='smoke'] .fieldError,
+.panel[data-theme='smoke'] .soldOut,
+.panel[data-theme='smoke'] .deliveryNote,
+.panel[data-theme='smoke'] .acHead,
+.panel[data-theme='smoke'] .acTag { font-size: 11px; }
+.panel[data-theme='smoke'] .segRow + .fieldHint { margin-bottom: 6px; }
+.panel[data-theme='smoke'] .input::placeholder { color: var(--ck-dim); }
+/* Прозорість на синьому з'їдає і суму на кнопці, і «РОЗПРОДАНО», тому
+   неактивний стан — приглушені кольори в повну силу. */
+.panel[data-theme='smoke'] .pay:disabled,
+.panel[data-theme='smoke'] .pay[aria-disabled='true'] {
+  opacity: 1;
+  background: var(--page-muted);
+}
+.panel[data-theme='smoke'] .segBtn:disabled {
+  opacity: 1;
+  /* Обраний і вже розпроданий розмір теж гасне: інакше світлий текст ліг би
+     на світлу заливку. */
+  background: none;
+  border-color: var(--page-line);
+  color: var(--page-muted);
+}
+
 /* Вихід швидший за вхід (300 проти 480): поява — момент, коли користувач
    дивиться, закриття — коли вже вирішив піти; система відповідає, не тягне.
    Легкий нахил 0.6deg — відлуння переходу «зін-флаєр» (globals.css): шторка

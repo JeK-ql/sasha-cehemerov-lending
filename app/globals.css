@@ -5,12 +5,25 @@
   --grey: #7A7A7A;
   --maxw: 1280px;
 
+  /* Ролі кольорів синьої теми. Чотири змінні вище лишаються з тими самими
+     значеннями, бо на них тримається /pedal (блок «/pedal» нижче). */
+  --page-bg: #081564;
+  --page-text: #FFFFFF;
+  --page-muted: #AEB8E6;
+  --page-accent: #FF8A7A;
+  --page-line: rgba(174, 184, 230, 0.28);
+  /* Висота спільного хедера разом із чубчиком iPhone. */
+  --header-h: calc(64px + env(safe-area-inset-top));
+
   /* Easing — strong custom curves (built-in CSS easings are too weak) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* Gentle ease-out — motion stays visible across the whole duration
      (the "drawer" curve front-loads too hard and reads as a pop) */
   --ease-glide: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+@media (min-width: 768px) {
+  :root { --header-h: calc(84px + env(safe-area-inset-top)); }
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -20,44 +33,30 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* Прибирає пружний «відбій» унизу, через який світлий html-фон визирав
-     білою смугою під темним футером. */
+  /* Прибирає пружний «відбій» унизу, через який на /pedal світлий шар
+     визирав білою смугою під темним футером. */
   overscroll-behavior: none;
   /* Скролбар під палітру сайту (стандарт — Firefox, Chromium 121+, Safari 18.2+):
-     тонкий, чорнильний палець на прозорому треку. Chromium, коли бачить ці
+     тонкий палець на прозорому треку. Chromium, коли бачить ці
      стандартні властивості, ігнорує ::-webkit-scrollbar нижче — тому колір
      тримаємо однаковим в обох, щоб вигляд збігався між браузерами. */
   scrollbar-width: thin;
-  scrollbar-color: var(--ink) transparent;
+  scrollbar-color: var(--page-muted) transparent;
 }
 /* Легасі-фолбек для старого Safari (<18.2), що не знає стандартних властивостей.
    Модалка має власний, більш специфічний .scroll-скролбар — його це не чіпає. */
 html::-webkit-scrollbar { width: 10px; }
 html::-webkit-scrollbar-track { background: transparent; }
 html::-webkit-scrollbar-thumb {
-  background: var(--ink); border-radius: 5px;
+  background: var(--page-muted); border-radius: 5px;
   transition: background 150ms ease;
 }
-html::-webkit-scrollbar-thumb:hover { background: var(--red); }
+html::-webkit-scrollbar-thumb:hover { background: var(--page-accent); }
 
-/* html полотно навмисно ТЕМНЕ: iOS у зоні rubber-band (перетягування вгору/вниз)
-   малює фон саме кореневого елемента, а не фіксованих шарів. Темний край
-   зливається з хедером/футером замість білої смуги. Світлу поверхню контенту
-   дає фіксований body::after нижче; body лишається прозорим, щоб не перекрити
-   водяний знак (body::before, z-index:-1). */
-html { background: var(--ink); color: var(--ink); }
-
-/* Світле «полотно» контенту — фіксований шар під водяним знаком. Під час
-   rubber-band цей шар зсувається разом зі сторінкою й відкриває темний html,
-   тому по краях видно темне, а не біле. */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  background: var(--bg);
-  pointer-events: none;
-}
+/* Колір сторінки задає саме кореневий елемент: iOS у зоні rubber-band
+   (перетягування вгору/вниз) малює його фон, а не фіксованих шарів, тож краї
+   лишаються синіми. */
+html { background: var(--page-bg); color: var(--page-text); }
 
 body {
   
@@ -69,10 +68,44 @@ body {
   overflow-x: clip;
 }
 
+/* ============================================================
+   /pedal — вигляд сайту до синьої теми
+
+   Глобальні шари спільні для всіх сторінок, тому все, що педаль мала від
+   них, зібране тут і вмикається, лише поки на екрані є її <main
+   data-page="pedal">: темні краї, світле полотно, тернії, колір скролбара.
+   Колір смуги браузера педаль задає сама (viewport у app/pedal/page.tsx).
+   ============================================================ */
+
+/* html полотно навмисно ТЕМНЕ: iOS у зоні rubber-band малює фон саме
+   кореневого елемента. Темний край зливається з хедером/футером замість білої
+   смуги. Світлу поверхню контенту дає фіксований body::after нижче; body
+   лишається прозорим, щоб не перекрити водяний знак (body::before,
+   z-index:-1). */
+html:has([data-page='pedal']) {
+  background: var(--ink);
+  color: var(--ink);
+  scrollbar-color: var(--ink) transparent;
+}
+html:has([data-page='pedal'])::-webkit-scrollbar-thumb { background: var(--ink); }
+html:has([data-page='pedal'])::-webkit-scrollbar-thumb:hover { background: var(--red); }
+
+/* Світле «полотно» контенту — фіксований шар під водяним знаком. Під час
+   rubber-band цей шар зсувається разом зі сторінкою й відкриває темний html,
+   тому по краях видно темне, а не біле. */
+html:has([data-page='pedal']) body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background: var(--bg);
+  pointer-events: none;
+}
+
 /* Parallax thorns watermark — a fixed layer behind the transparent white
    sections. Phones fetch only bg-phone, desktops only bg-web (the browser
    never downloads a background-image whose media query does not match). */
-body::before {
+html:has([data-page='pedal']) body::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -85,7 +118,7 @@ body::before {
   opacity: 0.16;
 }
 @media (min-width: 768px) {
-  body::before { background-image: url('/bg-web.webp'); }
+  html:has([data-page='pedal']) body::before { background-image: url('/bg-web.webp'); }
 }
 @keyframes bgDrift {
   from { transform: translateY(-2.5%) scale(1.08); }
@@ -95,7 +128,7 @@ body::before {
    Falls back to a plain fixed layer where scroll timelines are unsupported. */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    body::before {
+    html:has([data-page='pedal']) body::before {
       animation: bgDrift linear both;
       animation-timeline: scroll(root block);
     }
