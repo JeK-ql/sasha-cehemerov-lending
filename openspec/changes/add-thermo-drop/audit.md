@@ -1,7 +1,7 @@
 # Pre-apply audit: add-thermo-drop
 
 Verdict: PASS
-Artifacts-Hash: 51da670a30c49db2
+Artifacts-Hash: 2f89b70de70e2ee6
 
 Audited: 2026-12-27, HEAD 82334be · Auditors: одна сесія виконала обидва проходи (A: твердження проти коду, B: зміна проти себе й поведінки в роботі). Окремих агентів не залучали.
 
@@ -55,3 +55,4 @@ Audited: 2026-12-27, HEAD 82334be · Auditors: одна сесія викона�
 - 2026-12-27: уточнено лише кольори, шрифт вікна й місце наліпки; наліпка вже стоїть праворуч унизу - `components/PedalSticker/PedalSticker.module.css`.
 - 2026-12-27: плашка з акційною ціною вже була в `components/BuyOverlay/BuyOverlay.tsx` у коміті `5059e2f`, дати дає `saleLabel` - `lib/pricing.ts`.
 - 2026-12-27: відео на весь екран так само робить `components/ProductHero/ProductHero.module.css` (`cover`).
+- 2026-12-27: хедер зараз липкий - `components/Header/Header.module.css`, це змінює задача 3.2; футер уже виводить `components/Footer/Footer.tsx`.
