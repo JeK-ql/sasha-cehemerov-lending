@@ -1,6 +1,6 @@
 import { createSign } from 'node:crypto';
 import type { Delivery, OrderDoc } from './inventory';
-import { variantKeys, type Product } from './products';
+import { variantKeys, variantTitle, type Product } from './products';
 
 /**
  * Запис оплачених замовлень у Google Таблицю менеджерів (аркуш «paid»).
@@ -69,7 +69,7 @@ export function paidOrderRow(
   // У одноваріантного товару розміру немає — у колонці «Розмір» його назва,
   // бо окремої колонки «Товар» таблиця не має.
   const sizes = product.showVariantPicker
-    ? chosen.map((k) => `${k} ×${order.sizes[k]}`).join(' + ')
+    ? chosen.map((k) => `${variantTitle(product, k)} ×${order.sizes[k]}`).join(' + ')
     : product.paymentName;
   const [service, address] = deliveryColumns(order.delivery);
   return [

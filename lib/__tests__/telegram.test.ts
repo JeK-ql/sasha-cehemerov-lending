@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { formatPendingOrderMessage, formatPaidMessage, formatRefundedMessage } from '../telegram';
+import { PRODUCTS } from '../products';
 
 const base = {
   orderReference: 'DROP01-9',
-  productName: 'too much яром too much долиною',
+  product: PRODUCTS.DROP01,
   fullName: 'Чемеров Олександр',
   phone: '+380671234567',
   email: 'sasha@mail.com',
@@ -92,10 +93,10 @@ describe('formatPendingOrderMessage', () => {
     expect(msg).not.toContain('ВЕЛИКИЙ');
   });
 
-  it('назва товару в заявці береться з переданого поля, а не з константи', () => {
+  it('назва товару в заявці береться з переданого товару, а не з константи', () => {
     const msg = formatPendingOrderMessage({
       orderReference: 'PEDAL01-1754200000000ab3z',
-      productName: 'Димна Суміш',
+      product: PRODUCTS.PEDAL01,
       fullName: 'Олександр Чемеров',
       phone: '0671234567',
       email: 't@t.ua',
@@ -113,6 +114,71 @@ describe('formatPendingOrderMessage', () => {
     expect(msg).toContain('Димна Суміш');
     expect(msg).not.toContain('too much');
     expect(msg).toContain('STANDARD ×1');
+  });
+});
+
+// Тексти, які менеджери отримують зараз: вписані цілком, щоб зміна
+// форматувальника не зсунула в них жодного символа.
+describe('formatPendingOrderMessage — незмінні тексти', () => {
+  it('педаль', () => {
+    const msg = formatPendingOrderMessage({
+      ...base,
+      orderReference: 'PEDAL01-1754200000000ab3z',
+      product: PRODUCTS.PEDAL01,
+      sizes: { STANDARD: 1 },
+      amount: 13000,
+    });
+    expect(msg).toBe(
+      [
+        '🕓 <b>Заявка (очікує оплати)</b>',
+        '<b>№:</b> PEDAL01-1754200000000ab3z',
+        '<b>Товар:</b> Димна Суміш · STANDARD ×1',
+        '<b>Сума:</b> 13000 ₴',
+        '',
+        '<b>Покупець:</b> Чемеров Олександр',
+        '<b>Телефон:</b> +380671234567',
+        '<b>E-mail:</b> sasha@mail.com',
+        '',
+        '<b>Доставка:</b> Нова Пошта: Львів, Відділення №1',
+      ].join('\n'),
+    );
+  });
+
+  it('спільний кошик називає речі з розмірами, без технічних ключів', () => {
+    const msg = formatPendingOrderMessage({
+      ...base,
+      orderReference: 'DROP02-1798632000000ab3z',
+      product: PRODUCTS.DROP02,
+      sizes: { TEE_M: 0, TEE_L: 2, TEE_XL: 0, LONG_M: 1, LONG_L: 0, LONG_XL: 0 },
+      amount: 8000,
+    });
+    expect(msg).toContain(
+      '<b>Товар:</b> Футболка й лонгслів «Димна Суміш» · ' +
+        'Футболка «Димна Суміш 2017» L ×2, Лонгслів «ОБожеМій» M ×1\n',
+    );
+    expect(msg).not.toMatch(/TEE_|LONG_/);
+  });
+
+  it('стара футболка DROP01', () => {
+    const msg = formatPendingOrderMessage({
+      ...base,
+      sizes: { МАЛЕНЬКИЙ: 1, СЕРЕДНІЙ: 2, ВЕЛИКИЙ: 0, МАШИНА: 0 },
+      amount: 7800,
+    });
+    expect(msg).toBe(
+      [
+        '🕓 <b>Заявка (очікує оплати)</b>',
+        '<b>№:</b> DROP01-9',
+        '<b>Товар:</b> too much яром too much долиною · МАЛЕНЬКИЙ ×1, СЕРЕДНІЙ ×2',
+        '<b>Сума:</b> 7800 ₴',
+        '',
+        '<b>Покупець:</b> Чемеров Олександр',
+        '<b>Телефон:</b> +380671234567',
+        '<b>E-mail:</b> sasha@mail.com',
+        '',
+        '<b>Доставка:</b> Нова Пошта: Львів, Відділення №1',
+      ].join('\n'),
+    );
   });
 });
 

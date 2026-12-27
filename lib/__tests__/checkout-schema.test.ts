@@ -325,6 +325,24 @@ describe('checkoutSchema - ліміт кількості залежить від
   });
 });
 
+describe('checkoutSchema - сума, яку бачив покупець', () => {
+  it('необовʼязкова: без неї форма валідна', () => {
+    expect(checkoutSchema.safeParse(npOrder).success).toBe(true);
+  });
+
+  it('ціла невідʼємна проходить і лишається в результаті', () => {
+    const res = checkoutSchema.safeParse({ ...npOrder, expectedAmount: 5500 });
+    expect(res.success && res.data.expectedAmount).toBe(5500);
+  });
+
+  it.each([-1, 5500.5, '5500', Number.NaN, Number.POSITIVE_INFINITY, null])(
+    'зіпсоване значення %s відхиляється',
+    (expectedAmount) => {
+      expect(checkoutSchema.safeParse({ ...npOrder, expectedAmount }).success).toBe(false);
+    },
+  );
+});
+
 describe('emptySizes', () => {
   it('футболка стартує з нулів — розмір обирає покупець', () => {
     expect(emptySizes(PRODUCTS.DROP01)).toEqual({

@@ -99,6 +99,46 @@ describe('paidOrderRow', () => {
     expect(row[5]).toBe(13000);
   });
 
+  it('педаль: увесь рядок лишається таким, як зараз у таблиці', () => {
+    const order = {
+      ...npOrder,
+      _id: 'PEDAL01-1784217334721ab3z',
+      productId: 'PEDAL01',
+      sizes: { STANDARD: 1 },
+      amount: 13000,
+    };
+    expect(paidOrderRow(order, PRODUCTS.PEDAL01, PAID_AT)).toEqual([
+      '16.07.2026',
+      '18:53',
+      'PEDAL01-1784217334721ab3z',
+      'Педаль Kosko FX × Саша Чемеров - Димна Суміш',
+      1,
+      13000,
+      'Чемеров Олександр',
+      '+380671234567',
+      'a@b.com',
+      'Нова Пошта',
+      'м. Тернопіль, Тернопільська обл., Відділення №13: вул. Збаразька, 29А',
+    ]);
+  });
+
+  it('спільний кошик: обидві речі з розмірами в одному рядку, кількість разом', () => {
+    const row = paidOrderRow(
+      {
+        ...npOrder,
+        productId: 'DROP02',
+        sizes: { TEE_M: 0, TEE_L: 2, TEE_XL: 0, LONG_M: 1, LONG_L: 0, LONG_XL: 0 },
+        amount: 8000,
+      },
+      PRODUCTS.DROP02,
+      PAID_AT,
+    );
+    expect(row[3]).toBe('Футболка «Димна Суміш 2017» L ×2 + Лонгслів «ОБожеМій» M ×1');
+    expect(row[4]).toBe(3);
+    expect(row[5]).toBe(8000);
+    expect(row).toHaveLength(11);
+  });
+
   it('зимовий час Києва — UTC+2', () => {
     const row = paidOrderRow(npOrder, PRODUCTS.DROP01, new Date('2026-11-27T22:05:00Z'));
     expect(row[0]).toBe('28.11.2026');

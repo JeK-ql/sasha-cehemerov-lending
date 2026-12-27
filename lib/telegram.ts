@@ -1,8 +1,10 @@
 import type { RefundResult } from './inventory';
+import { variantTitle, type Product } from './products';
 
 export interface PendingOrder {
   orderReference: string;
-  productName: string;
+  /** З реєстру: назва товару й назви замовлених позицій. */
+  product: Product;
   fullName: string;
   phone: string;
   email: string;
@@ -45,12 +47,12 @@ export function formatPendingOrderMessage(o: PendingOrder): string {
         `, індекс ${esc(o.zip)}`;
   const sizesLine = Object.entries(o.sizes)
     .filter(([, n]) => n > 0)
-    .map(([size, n]) => `${size} ×${n}`)
+    .map(([key, n]) => `${variantTitle(o.product, key)} ×${n}`)
     .join(', ');
   return [
     '🕓 <b>Заявка (очікує оплати)</b>',
     `<b>№:</b> ${esc(o.orderReference)}`,
-    `<b>Товар:</b> ${esc(o.productName)} · ${sizesLine}`,
+    `<b>Товар:</b> ${esc(o.product.name)} · ${sizesLine}`,
     `<b>Сума:</b> ${o.amount} ₴`,
     '',
     `<b>Покупець:</b> ${esc(o.fullName)}`,

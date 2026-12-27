@@ -8,6 +8,7 @@ import {
   releaseExpiredReservations,
   stockAvailability,
   currentAvailability,
+  missingVariants,
   stockCount,
   createPendingOrder,
   findOrder,
@@ -16,85 +17,13 @@ import {
   markOrderRefunded,
   type SizeCounts,
 } from '../inventory';
+import { fakeDb } from './helpers/fakeMongo';
 
 // Локальна копія розмірів DROP01, а не імпорт з реєстру: тест фіксує
 // поведінку lib/inventory незалежно від lib/products, інакше перевірка
 // стала б тавтологічною.
 const SIZES = ['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'ВЕЛИКИЙ'] as const;
 const NP = { mode: 'np' as const, city: 'Львів', warehouse: 'Відділення №1' };
-
-/**
- * Мінімальний in-memory двійник частини Mongo API, яку використовує
- * lib/inventory: updateOne/findOneAndUpdate з $set/$inc, умови $gte/$lt
- * по вкладених полях. Достатньо для перевірки логіки станів і резервів.
- */
-function getPath(doc: Record<string, unknown>, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], doc);
-}
-
-function setPath(doc: Record<string, unknown>, path: string, value: unknown): void {
-  const keys = path.split('.');
-  let target = doc;
-  for (const k of keys.slice(0, -1)) target = target[k] as Record<string, unknown>;
-  target[keys[keys.length - 1]] = value;
-}
-
-function matches(doc: Record<string, unknown>, filter: Record<string, unknown>): boolean {
-  return Object.entries(filter).every(([path, cond]) => {
-    const actual = getPath(doc, path);
-    if (cond !== null && typeof cond === 'object') {
-      const ops = cond as Record<string, unknown>;
-      if ('$gte' in ops && !(Number(actual) >= Number(ops.$gte))) return false;
-      if ('$lt' in ops && !(Number(actual) < Number(ops.$lt))) return false;
-      if ('$ne' in ops && actual === ops.$ne) return false;
-      return true;
-    }
-    return actual === cond;
-  });
-}
-
-function apply(doc: Record<string, unknown>, update: Record<string, unknown>): void {
-  const $set = update.$set as Record<string, unknown> | undefined;
-  const $inc = update.$inc as Record<string, number> | undefined;
-  if ($set) for (const [p, v] of Object.entries($set)) setPath(doc, p, v);
-  if ($inc) {
-    for (const [p, v] of Object.entries($inc)) {
-      setPath(doc, p, Number(getPath(doc, p) ?? 0) + v);
-    }
-  }
-}
-
-function fakeCollection(docs: Record<string, unknown>[]) {
-  return {
-    async updateOne(filter: Record<string, unknown>, update: Record<string, unknown>) {
-      const doc = docs.find((d) => matches(d, filter));
-      if (doc) apply(doc, update);
-      return { modifiedCount: doc ? 1 : 0 };
-    },
-    async findOneAndUpdate(
-      filter: Record<string, unknown>,
-      update: Record<string, unknown>,
-    ) {
-      const doc = docs.find((d) => matches(d, filter));
-      if (!doc) return null;
-      const before = structuredClone(doc);
-      apply(doc, update);
-      return before; // returnDocument: 'before' — як у драйвера за замовчуванням
-    },
-    async findOne(filter: Record<string, unknown>) {
-      return docs.find((d) => matches(d, filter)) ?? null;
-    },
-    find(filter: Record<string, unknown>) {
-      return { toArray: async () => docs.filter((d) => matches(d, filter)) };
-    },
-    async insertOne(doc: Record<string, unknown>) {
-      docs.push(doc);
-      return { insertedId: doc._id };
-    },
-  };
-}
 
 const counts = (m = 0, s = 0, v = 0): SizeCounts => ({
   МАЛЕНЬКИЙ: m,
@@ -112,11 +41,7 @@ const stock = () =>
 beforeEach(() => {
   inventoryDocs = [{ _id: 'DROP01', stock: counts(18, 11, 15) }];
   orderDocs = [];
-  const collections: Record<string, ReturnType<typeof fakeCollection>> = {
-    inventory: fakeCollection(inventoryDocs),
-    orders: fakeCollection(orderDocs),
-  };
-  db = { collection: (name: string) => collections[name] } as unknown as Db;
+  db = fakeDb(inventoryDocs, orderDocs);
 });
 
 describe('reserveFilter / stockInc', () => {
@@ -308,6 +233,23 @@ describe('stockAvailability', () => {
     await currentAvailability(db, 'DROP01', [...SIZES]);
     expect(orderDocs[0].status).toBe('pending'); // не звільнила
     expect(stock()).toEqual(counts(17, 11, 15));
+  });
+});
+
+describe('missingVariants', () => {
+  it('називає лише замовлені варіанти, яких не вистачає', async () => {
+    // МАЛЕНЬКИЙ: просять рівно стільки, скільки є; СЕРЕДНІЙ: на один більше;
+    // ВЕЛИКИЙ не замовляли, тож його порожній залишок нікого не цікавить.
+    stock().ВЕЛИКИЙ = 0;
+    expect(await missingVariants(db, 'DROP01', counts(18, 12, 0))).toEqual(['СЕРЕДНІЙ']);
+  });
+
+  it('без документа складу бракує всього замовленого', async () => {
+    inventoryDocs.length = 0;
+    expect(await missingVariants(db, 'DROP01', counts(1, 0, 2))).toEqual([
+      'МАЛЕНЬКИЙ',
+      'ВЕЛИКИЙ',
+    ]);
   });
 });
 

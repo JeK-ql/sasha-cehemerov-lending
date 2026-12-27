@@ -151,6 +151,20 @@ export async function currentAvailability(
 }
 
 /**
+ * Замовлені варіанти, яких на складі менше, ніж просять. «Є/нема» цього не
+ * покаже: хотіли три, а є дві — варіант «в наявності», але резерв не пройшов.
+ * Віддає лише ключі, без залишків.
+ */
+export async function missingVariants(
+  db: Db,
+  productId: string,
+  counts: VariantCounts,
+): Promise<string[]> {
+  const doc = await inventoryOf(db).findOne({ _id: productId });
+  return Object.keys(counts).filter((k) => counts[k] > (doc?.stock[k] ?? 0));
+}
+
+/**
  * Наявність по розмірах (без цифр — тільки є/нема) з попереднім звільненням
  * прострочених резервів. Очистка тут потрібна не лише для свіжості даних:
  * якщо останні футболки зависли в кинутих заявках, UI покаже «розпродано»,

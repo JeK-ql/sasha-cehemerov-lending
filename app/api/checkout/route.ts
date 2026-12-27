@@ -3,6 +3,7 @@ import { purchaseSignature } from '@/lib/wayforpay';
 import { checkoutSchema, totalQuantity } from '@/lib/checkoutSchema';
 import { DEFAULT_PRODUCT_ID, getProduct, positionName, variantKeys } from '@/lib/products';
 import { SITE_URL, requireEnv } from '@/lib/config';
+import { cartTotal, priceList } from '@/lib/pricing';
 import type { WayForPayParams } from '@/lib/types';
 import { formatPendingOrderMessage, sendToTelegram } from '@/lib/telegram';
 import { getDb } from '@/lib/mongo';
@@ -10,6 +11,7 @@ import { newOrderReference } from '@/lib/orderReference';
 import {
   createPendingOrder,
   currentAvailability,
+  missingVariants,
   releaseExpiredReservations,
   reserveStock,
   unreserveStock,
@@ -47,6 +49,27 @@ export async function POST(req: NextRequest) {
   }
   const positions = variantKeys(product).filter((k) => counts[k] > 0);
 
+  // Знятий з продажу товар відповідає тим самим out-of-stock, який уже вміють
+  // показати сторінки, відкриті до оновлення. Склад не чіпаємо.
+  if (!product.forSale) {
+    return NextResponse.json(
+      {
+        error: 'out-of-stock',
+        availability: Object.fromEntries(variantKeys(product).map((k) => [k, false])),
+        missing: positions,
+      },
+      { status: 409 },
+    );
+  }
+
+  // Час читається один раз: перевірка суми, заявка, Telegram і поля WayForPay
+  // мають одну ціну, навіть якщо посеред запиту настане північ і знижка скінчиться.
+  const prices = priceList(product, new Date());
+  const amount = cartTotal(prices, counts);
+  if (input.expectedAmount !== undefined && input.expectedAmount !== amount) {
+    return NextResponse.json({ error: 'price-changed', amount, prices }, { status: 409 });
+  }
+
   const merchantAccount = requireEnv('WAYFORPAY_MERCHANT_ACCOUNT');
   const merchantDomainName = requireEnv('WAYFORPAY_MERCHANT_DOMAIN');
   const secret = requireEnv('WAYFORPAY_SECRET_KEY');
@@ -67,6 +90,7 @@ export async function POST(req: NextRequest) {
         {
           error: 'out-of-stock',
           availability: await currentAvailability(db, product.id, variantKeys(product)),
+          missing: await missingVariants(db, product.id, counts),
         },
         { status: 409 },
       );
@@ -76,7 +100,7 @@ export async function POST(req: NextRequest) {
       orderReference,
       productId: product.id,
       sizes: counts,
-      amount: product.price * totalCount,
+      amount,
       customer: {
         name: input.fullName,
         phone: input.phone.replace(/[\s()-]/g, ''),
@@ -119,11 +143,11 @@ export async function POST(req: NextRequest) {
     merchantDomainName,
     orderReference,
     orderDate,
-    amount: product.price * totalCount,
+    amount,
     currency: product.currency,
     productName: positions.map((k) => positionName(product, k)),
     productCount: positions.map((k) => counts[k]),
-    productPrice: positions.map(() => product.price),
+    productPrice: positions.map((k) => prices[k].current),
   };
 
   const params: WayForPayParams & {
@@ -153,12 +177,12 @@ export async function POST(req: NextRequest) {
   try {
     const text = formatPendingOrderMessage({
       orderReference,
-      productName: product.name,
+      product,
       fullName: input.fullName,
       phone: input.phone.replace(/[\s()-]/g, ''),
       email: input.email,
       sizes: counts,
-      amount: base.amount,
+      amount,
       deliveryMode: input.deliveryMode,
       city: input.city,
       warehouse: input.warehouse,

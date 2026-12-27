@@ -73,6 +73,9 @@ export const checkoutSchema = z
     building: z.string(),
     flat: z.string(),
     zip: z.string(),
+    // Сума, яку бачив покупець: сервер порівнює її з чинною. Необовʼязкова,
+    // щоб уже відкриті вкладки, які її не шлють, працювали далі.
+    expectedAmount: z.number().int().min(0).optional(),
   })
   .superRefine((data, ctx) => {
     const product = getProduct(data.productId ?? DEFAULT_PRODUCT_ID);
