@@ -7,6 +7,7 @@ import { BuyOverlay } from '@/components/BuyOverlay/BuyOverlay';
 import { PedalSticker } from '@/components/PedalSticker/PedalSticker';
 import { ScrollHint } from '@/components/ScrollHint/ScrollHint';
 import { WheelSnap } from '@/components/WheelSnap/WheelSnap';
+import { Snow } from '@/components/Snow/Snow';
 import { Footer } from '@/components/Footer/Footer';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
@@ -33,6 +34,9 @@ const ICE = {
   '--rim-ice': ice.rim,
 } as CSSProperties;
 
+/** Після свят сніг зникає сам. */
+const SNOW_UNTIL = Date.parse('2027-01-16T00:00:00+02:00');
+
 type SearchParams = Promise<{ paid?: string; ref?: string }>;
 
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
@@ -41,8 +45,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const thankState = paid === '1' ? 'ok' : paid === '0' ? 'fail' : null;
   const orderRef = ref && ORDER_REF_RE.test(ref) ? ref : undefined;
 
+  const now = new Date();
+
   return (
-    <CheckoutProvider product={product} prices={priceList(product, new Date())}>
+    <CheckoutProvider product={product} prices={priceList(product, now)}>
       {/* Перехід «зін-флаєр» (див. globals.css): коли педаль накриває екран,
           головна лишається видимою під нею і ледь відступає вглиб; на
           зворотному шляху — чекає під флаєром, що падає. Для решти навігацій
@@ -80,6 +86,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             </section>
           ))}
           <WheelSnap />
+          {!thankState && now.getTime() < SNOW_UNTIL && <Snow />}
           <Footer />
           {thankState && (
             <ThankYou
