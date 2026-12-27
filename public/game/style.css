@@ -1,0 +1,356 @@
+html,
+body {
+  background: #0c0203;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+#load {
+  z-index: 2;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  background: #0c0203;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 28px;
+  transition: opacity 0.5s;
+  display: flex;
+  position: fixed;
+  inset: 0;
+}
+#load[hidden] {
+  display: none;
+}
+#load.off {
+  opacity: 0;
+  pointer-events: none;
+}
+#load canvas {
+  height: min(24dvh, 190px);
+}
+#load div {
+  aspect-ratio: 660/153;
+  background: url(/game/assets/menu/artist.webp) 50%/100% 100%;
+  width: min(76vw, 46dvh);
+  position: relative;
+}
+#load div:before {
+  content: "";
+  background: #0c0203cc;
+  position: absolute;
+  inset: 0;
+}
+#load i {
+  clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0);
+  background: url(/game/assets/menu/artist.webp) 0 / auto 100% no-repeat;
+  transition: clip-path 0.25s linear;
+  position: absolute;
+  inset: 0;
+}
+#load img {
+  visibility: hidden;
+  width: 64px;
+}
+#load.tap {
+  cursor: pointer;
+}
+#load.tap img {
+  visibility: visible;
+  animation: 0.6s ease-in-out infinite alternate tap;
+}
+@keyframes tap {
+  to {
+    transform: scale(0.82);
+  }
+}
+#photo {
+  cursor: pointer;
+  background: #0c0203;
+  border: 0;
+  outline: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+}
+#photo img {
+  object-fit: contain;
+  background: 50% / contain no-repeat;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#photo button {
+  color: #f6eadb;
+  text-shadow:
+    0 0 8px #000,
+    0 0 2px #000;
+  cursor: pointer;
+  background: 0 0;
+  border: 0;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  font:
+    44px/1 Arial,
+    sans-serif;
+  position: fixed;
+  top: 8px;
+  left: 8px;
+}
+#board {
+  color: #f6eadb;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: min(100vw, 60dvh);
+  height: min(100dvh, 166.667vw);
+  margin: auto;
+  padding: 0 1em 0.8em;
+  font:
+    700 calc(min(100vw, 60dvh)/30)/1.2 Arial,
+    sans-serif;
+  display: flex;
+  position: fixed;
+  inset: 0;
+}
+#board [hidden],
+#board[hidden] {
+  display: none !important;
+}
+#board button,
+#board a {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: 0 0;
+  border: 0;
+  padding: 0;
+  text-decoration: none;
+}
+#board :focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #f2b23a;
+}
+#board header {
+  flex: none;
+  grid-template-columns: 3em 1fr 3em;
+  align-items: center;
+  height: 5em;
+  display: grid;
+}
+#board .back {
+  font:
+    2.75em/1.1 Arial,
+    sans-serif;
+}
+#board h1 {
+  text-align: center;
+  color: #f2b23a;
+  margin: 0;
+  font:
+    900 1.9em/1 Arial Black,
+    sans-serif;
+}
+#board .top {
+  flex: none;
+  grid-template-columns: repeat(3, 8.6em);
+  justify-content: center;
+  align-items: end;
+  gap: 0.6em;
+  display: grid;
+}
+#board .top > div {
+  flex-direction: column;
+  grid-row: 1;
+  align-items: center;
+  gap: 0.2em;
+  min-width: 0;
+  display: flex;
+}
+#board .p1 {
+  grid-column: 2;
+}
+#board .p2 {
+  grid-column: 1;
+}
+#board .p3 {
+  grid-column: 3;
+}
+#board .disc {
+  --m: #f2b23a;
+  --h: #fff3c4;
+  --d: #7a4508;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle, #0c0203 0 32%, #0008 32.5% 34%, #0000 34.5%),
+    repeating-radial-gradient(circle, #0003 0 1px, #0000 1px 3px),
+    conic-gradient(
+      from 20deg,
+      var(--d),
+      var(--m) 8%,
+      var(--h) 14%,
+      var(--m) 22%,
+      var(--d) 36%,
+      var(--m) 46%,
+      var(--d) 52%,
+      var(--m) 58%,
+      var(--h) 64%,
+      var(--m) 72%,
+      var(--d) 86%,
+      var(--m) 95%,
+      var(--d)
+    );
+  border-radius: 50%;
+  place-items: center;
+  width: 6.4em;
+  margin-bottom: 0.4em;
+  display: grid;
+  box-shadow:
+    0 0.5em 1.4em #000c,
+    0 0 0 1px #0006;
+}
+#board .p1 .disc {
+  width: 8.4em;
+}
+#board .p2 .disc {
+  --m: #b9bcc2;
+  --h: #fff;
+  --d: #4c5058;
+}
+#board .p3 .disc {
+  --m: #c0723a;
+  --h: #ffd2a6;
+  --d: #532709;
+}
+#board .disc b {
+  text-shadow: 0 1px 3px #000;
+  font:
+    900 1.5em/1 Arial Black,
+    sans-serif;
+}
+#board .name {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#board .top .name {
+  max-width: 100%;
+}
+#board .time {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+  font-style: normal;
+  font-weight: 400;
+}
+#board .time:before {
+  content: "";
+  vertical-align: -0.12em;
+  background: currentColor;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.35em;
+  display: inline-block;
+  -webkit-mask: url(/game/assets/run/clock.svg) 50% / contain no-repeat;
+  mask: url(/game/assets/run/clock.svg) 50% / contain no-repeat;
+}
+#board .points {
+  color: #f2b23a;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25em;
+}
+#board .top .time {
+  order: 3;
+}
+#board .top .me .name {
+  color: #f2b23a;
+}
+#board .note {
+  text-align: center;
+  cursor: default;
+  flex: none;
+  min-height: 1.2em;
+  padding: 0.6em 0;
+}
+#board ol {
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+#board li,
+#board .own {
+  background: #0c0203a6;
+  border-radius: 1.4em;
+  grid-template-columns: 2.6em 1fr auto 4.4em;
+  align-items: center;
+  gap: 0.6em;
+  height: 2.75em;
+  margin-bottom: 0.35em;
+  padding: 0 0.9em 0 0.3em;
+  display: grid;
+}
+#board .rank {
+  text-align: center;
+  opacity: 0.8;
+}
+#board li .points,
+#board .own .points {
+  text-align: right;
+}
+#board li.me,
+#board .own {
+  background: #a81a12;
+}
+#board .own {
+  flex: none;
+  margin-top: 0.35em;
+}
+#board footer {
+  flex: none;
+  padding-top: 0.6em;
+}
+#board form {
+  gap: 0.5em;
+  height: 2.9em;
+  display: flex;
+}
+#board input {
+  box-sizing: border-box;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  background: #0c0203cc;
+  border: 1px solid #f6eadb55;
+  border-radius: 1.5em;
+  flex: 1;
+  padding: 0 1.1em;
+}
+#board input::placeholder {
+  color: #f6eadb99;
+}
+#board form button {
+  background: #f0281e;
+  border-radius: 50%;
+  width: 2.9em;
+  font-size: 1em;
+}
+#board .row {
+  justify-content: space-between;
+  align-items: center;
+  gap: 1em;
+  min-height: 2.6em;
+  padding: 0 0.4em;
+  display: flex;
+}
+#board .hint {
+  opacity: 0.85;
+  font-weight: 400;
+}

@@ -20,6 +20,18 @@ const csp = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/* Гра (/game, public/game) — статична сторінка без сторонніх сервісів, тож її
+   правила суворіші за сайт. blob: потрібен Phaser — так він вантажить картинки. */
+const gameCsp = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -39,9 +51,21 @@ const nextConfig: NextConfig = {
     // (див. globals.css, секція «Перехід сторінок»).
     viewTransition: true,
   },
+  async rewrites() {
+    return [{ source: '/game', destination: '/game/index.html' }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // Нижче загального правила: для однакового заголовка діє останнє.
+      {
+        source: '/game/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: gameCsp }],
+      },
+      {
+        source: '/game/assets/:path*',
+        headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],
+      },
       {
         source: '/fonts/:path*',
         headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],

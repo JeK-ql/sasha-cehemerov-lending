@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Артист — гра Саші Чемерова</title>
+  <meta name="description" content="Ухиляйся від томатів, збирай яйця, відбивай ноти й потрап у таблицю лідерів.">
+  <meta name="theme-color" content="#0c0203">
+  <meta property="og:title" content="Артист — гра Саші Чемерова">
+  <meta property="og:description" content="Ухиляйся від томатів, збирай яйця, відбивай ноти й потрап у таблицю лідерів.">
+  <meta property="og:url" content="https://isusneisus.com/game">
+  <link rel="canonical" href="https://isusneisus.com/game">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/game/style.css">
+  <link rel="modulepreload" href="/game/phaser-4.2.1.esm.min.js">
+</head>
+<body>
+  <dialog id="photo" tabindex="-1"><img alt="Саша Чемеров"><button type="button" aria-label="Назад">&lt;</button></dialog>
+  <section id="board" hidden>
+    <header><button class="back" type="button" aria-label="Назад">&lt;</button><h1 data-t="leaders"></h1></header>
+    <div class="top"></div>
+    <div class="note" role="status"></div>
+    <ol class="list"></ol>
+    <div class="own" hidden></div>
+    <footer>
+      <form><input maxlength="16" autocomplete="nickname" enterkeyhint="done"><button aria-label="OK">✓</button></form>
+      <div class="row"><span class="hint" role="status"></span></div>
+    </footer>
+  </section>
+  <div id="load"><canvas width="181" height="240"></canvas><div><i></i></div><img src="/game/assets/run/hand.svg" alt="Натисни"></div>
+  <script src="/game/loader.js" type="module"></script>
+  <script src="/game/game.js" type="module"></script>
+</body>
+</html>

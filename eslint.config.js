@@ -4,7 +4,7 @@ const config = Array.isArray(next) ? next : [next];
 
 const eslintConfig = [
   {
-    ignores: ['node_modules', '.next', 'dist', 'build', 'coverage'],
+    ignores: ['node_modules', '.next', 'dist', 'build', 'coverage', 'public/game/phaser-*.js'],
   },
   ...config,
 ];
