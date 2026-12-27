@@ -47,7 +47,8 @@ export function cartTotal(prices: PriceList, sizes: Record<string, number>): num
  */
 function kyivDate(ms: number): string {
   const parts = new Intl.DateTimeFormat('uk-UA', {
-    timeZone: 'Europe/Kyiv',
+    // Той самий пояс, що Europe/Kyiv: старі браузери не знають нового id і кидають RangeError.
+    timeZone: 'Europe/Kiev',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

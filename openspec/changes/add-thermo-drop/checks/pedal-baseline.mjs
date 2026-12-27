@@ -87,8 +87,12 @@ async function startServer() {
   const server = spawn(process.execPath, [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)], {
     cwd: root,
     env,
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
+  // Хвіст stderr пояснить невдалий старт; читати треба весь час, інакше сервер упреться в повний буфер.
+  let errors = '';
+  server.stderr.setEncoding('utf8').on('data', (chunk) => (errors = (errors + chunk).slice(-4000)));
+  const closed = new Promise((r) => server.once('close', r));
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
     if (server.exitCode !== null) break;
@@ -100,7 +104,8 @@ async function startServer() {
     await new Promise((r) => setTimeout(r, 200));
   }
   server.kill();
-  throw new Error('next start не відповів');
+  await closed;
+  throw new Error(`next start не відповів:\n${errors}`);
 }
 
 /**
