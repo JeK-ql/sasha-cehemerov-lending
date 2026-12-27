@@ -57,3 +57,4 @@ Task 1.2: note for 3.1: missing може бути [], потрібне зага�
 Task 1.2: complete (commits ff300d2..2e6f634, review clean)
 Task 1.3: commit 5208483, review: 1 Important (кнопка блокується до перезавантаження), 6 Minor; minor 1-5 виправляються в тому ж раунді
 Task 1.3: minor (deferred): paymentVerdict лежить у lib/cart.ts, а не в окремому файлі
+Note: 27.12.2026 замовник дав залишки: 9 10 9 (футболка M L XL), 11 12 11 (лонгслів M L XL). У базу не внесено, потрібен окремий дозвіл.
