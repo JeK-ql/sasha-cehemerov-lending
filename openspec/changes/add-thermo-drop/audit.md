@@ -1,7 +1,7 @@
 # Pre-apply audit: add-thermo-drop
 
 Verdict: PASS
-Artifacts-Hash: 39838b00d9029d7f
+Artifacts-Hash: 876cdbcd6d084c2e
 
 Audited: 2026-12-27, HEAD 82334be · Auditors: одна сесія виконала обидва проходи (A: твердження проти коду, B: зміна проти себе й поведінки в роботі). Окремих агентів не залучали.
 
@@ -47,3 +47,4 @@ Audited: 2026-12-27, HEAD 82334be · Auditors: одна сесія викона�
 
 - 2026-12-27, після огляду ролей: без бази маршрут замовлення доходить до `getDb` і не резервує товар - `app/api/checkout/route.ts:60`; фальшива база лежить у `lib/__tests__/inventory.test.ts:69`; імпорт JSON дозволено - `tsconfig.json:17`; допоміжні файли без `.test.ts` тести не запускають - `vitest.config.ts`; нинішній вибір розміру додає одну річ одним натисканням - `components/Checkout/VariantPicker.tsx`.
 - Розпізнавання жестів колеса перевірено прототипом `prototypes/wheel-gesture.mjs`: 7 з 7 випадків, стале блокування провалило 4 з 7.
+- 2026-12-27: у D6 назва поясу `Europe/Kiev` замість `Europe/Kyiv`, код виправляється в задачі 1.1 - `lib/pricing.ts:50`.
