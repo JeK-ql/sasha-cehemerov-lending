@@ -152,6 +152,7 @@ var VOICE = {
       feast: `Time to refuel!`,
       again: `Play again`,
       home: `Main menu`,
+      site: `← To the site`,
       settings: `Settings`,
       leaders: `Leaders`,
       name: `Your name`,
@@ -176,7 +177,8 @@ Hit back notes!`,
       swear: `Мат`,
       feast: `Час підкріпитися!`,
       again: `Ще раз`,
-      home: `На головну`,
+      home: `Меню`,
+      site: `← На сайт`,
       settings: `Налаштування`,
       leaders: `Лідери`,
       name: `Твоє ім’я`,
@@ -202,6 +204,7 @@ Hit back notes!`,
       feast: `Zeit für eine Stärkung!`,
       again: `Nochmal`,
       home: `Hauptmenü`,
+      site: `← Zur Website`,
       settings: `Einstellungen`,
       leaders: `Bestenliste`,
       name: `Dein Name`,
@@ -828,6 +831,7 @@ function addSettings(e, { onLang: t = () => e.scene.restart({ settings: !0 }), o
       tint(e.add.image(WIDTH / 2, 525, `globe`).setScale(0.7), COLORS.cream),
       ...d,
       addButton(e, 436, 44, `✕`, () => h(!1), 40),
+      ...addPills(e, 700, 22, [text(`site`), COLORS.dim, SHOP_URL]),
     ]));
   let p = e.cameras.main,
     m = e.cameras.add(0, 0, WIDTH, HEIGHT);
@@ -923,6 +927,7 @@ var MenuScene = class extends Scene {
           a.visible || this.scene.start(`board`);
         }),
         tint(this.add.image(362, 680, `cup`).setDisplaySize(36, 36), `#ffffff`).setDepth(3));
+      addPills(this, 771, 17, [text(`site`), COLORS.dim, SHOP_URL]).forEach((e) => e.setDepth(3));
       let i = addSettings(this),
         a = i.box;
       i(!!e?.settings);

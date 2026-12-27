@@ -5,6 +5,8 @@ import { GoogleAnalytics } from '@next/third-parties/google';
 import './globals.css';
 import { organizationLd } from '@/lib/structuredData';
 import { PRODUCTS } from '@/lib/products';
+import { GameEgg } from '@/components/GameEgg/GameEgg';
+import { MAINTENANCE_MODE } from '@/lib/maintenance';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' });
 const display = Montserrat({ subsets: ['latin', 'cyrillic'], weight: ['900'], variable: '--font-display' });
@@ -52,6 +54,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body>
         {children}
+        {/* Поки сайт закритий, закрита й гра — див. proxy.ts. */}
+        {!MAINTENANCE_MODE && <GameEgg />}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationLd) }}

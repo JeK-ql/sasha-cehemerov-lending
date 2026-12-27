@@ -61,8 +61,8 @@ npm run seed:stock -- PEDAL01           # показати поточний ст
 ## Гра «Артист» (`/game`)
 
 Статична сторінка поза Next: `public/game` (`game.js` — гра на Phaser,
-`board.js` — таблиця лідерів, `assets/` — картинки й музика). Посилання з
-головної — яйце `components/GameEgg`.
+`board.js` — таблиця лідерів, `assets/` — картинки й музика). Посилання на
+гру — яйце `components/GameEgg` в `app/layout.tsx`, воно є на всіх сторінках.
 
 Дані в MongoDB, база `shop` (`lib/game.ts`):
 - `game_players` — гравці: унікальний нік і рекорд (`best` = очки × 10000 + секунди);

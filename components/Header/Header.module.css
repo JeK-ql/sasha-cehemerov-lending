@@ -10,6 +10,19 @@
   background: var(--page-bg);
 }
 .logo { height: 36px; width: auto; display: block; }
+.logoLink:focus-visible { outline: 2px solid var(--page-text); outline-offset: 4px; }
+/* Збоку від логотипа, щоб він лишався по центру. */
+.back {
+  position: absolute;
+  left: 16px;
+  top: calc(50% + env(safe-area-inset-top) / 2);
+  transform: translateY(-50%);
+  color: var(--page-text);
+}
+/* На телефоні поруч із «← Головна» логотип менший, щоб не торкались. */
+.back + .logoLink .logo { height: 26px; }
 @media (min-width: 768px) {
-  .logo { height: 46px; }
+  .back { left: 32px; }
+  .logo,
+  .back + .logoLink .logo { height: 46px; }
 }

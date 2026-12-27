@@ -1,0 +1,17 @@
+/* Відступи роблять зону дотику 44px, не змінюючи висоти хедера. */
+.home {
+  display: inline-block;
+  padding: 14px 12px;
+  margin: -14px -12px;
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.home:hover { text-decoration: underline; text-underline-offset: 4px; }
+.home:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+@media (min-width: 768px) {
+  .home { font-size: 15px; }
+}

@@ -6,6 +6,14 @@
   /* Верхній inset — з viewport-fit=cover леттеринг не ховається під чубчиком. */
   padding-top: env(safe-area-inset-top);
 }
+/* Рядок над леттерингом: він на всю ширину, збоку місця нема. */
+.back {
+  padding: 14px 16px;
+  color: var(--ink);
+}
+@media (min-width: 768px) {
+  .back { padding: 18px 32px; }
+}
 /* Ширина 100% + height:auto — леттеринг масштабується разом із рештою
    композиції (координати блоків рахувалися від полотна 1440). */
 .title {

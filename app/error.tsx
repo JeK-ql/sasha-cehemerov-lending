@@ -45,6 +45,11 @@ export default function Error({
         <button type="button" className={styles.cta} onClick={() => unstable_retry()}>
           Спробувати ще раз
         </button>
+        {/* Звичайний <a>: повне перезавантаження скидає зламаний стан. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/" className={styles.home}>
+          На головну
+        </a>
 
         {error.digest && (
           <p className={`${styles.digest} mono`}>код помилки: {error.digest}</p>

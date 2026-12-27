@@ -6,7 +6,7 @@ import styles from './not-found.module.css';
 export default function NotFound() {
   return (
     <main className={styles.page}>
-      <Header />
+      <Header back />
 
       <section className={styles.content}>
         <p className={`${styles.kicker} mono`}>Загублена сторінка</p>

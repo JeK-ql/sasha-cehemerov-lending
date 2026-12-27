@@ -10,7 +10,6 @@ import { YaromSticker } from '@/components/PedalSticker/YaromSticker';
 import { ScrollHint } from '@/components/ScrollHint/ScrollHint';
 import { WheelSnap } from '@/components/WheelSnap/WheelSnap';
 import { Snow } from '@/components/Snow/Snow';
-import { GameEgg } from '@/components/GameEgg/GameEgg';
 import { Footer } from '@/components/Footer/Footer';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
@@ -117,7 +116,6 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             </section>
           ))}
           <WheelSnap />
-          {!thankState && <GameEgg />}
           {!thankState && now.getTime() < SNOW_UNTIL && <Snow />}
           <Footer />
           {thankState && (
