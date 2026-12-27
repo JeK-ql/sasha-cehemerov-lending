@@ -294,7 +294,10 @@ const order = (page) =>
 const alerts = (page) => dialog(page).getByRole('alert').allInnerTexts();
 const blocked = (page) => payButton(page).getAttribute('aria-disabled');
 const shortage = (key) =>
-  `${title(key)}: такої кількості вже немає. Зменште кількість або приберіть річ`;
+  `${title(key)}: такої кількості вже немає. Зменште кількість або приберіть річ. ` +
+  'Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин';
+/** Рядок під кнопкою про обране, якого зараз немає. */
+const leftOut = (key) => `${title(key)} зараз немає в наявності, у суму не входить`;
 const PAY_FAILED = 'Не вдалося почати оплату. Спробуйте ще раз.';
 
 /** Чи елемент цілком на екрані телефона (390×844). */
@@ -453,6 +456,7 @@ const groups = {
       1,
     );
     ok('і без «+»', await plus(page, 'LONG_L').count(), 0);
+    ok('і біля кнопки оплати теж', await alerts(page), [leftOut('LONG_L')]);
     ok('комірка розміру неактивна', await sizeButton(page, 'LONG_L').isDisabled(), true);
     const post = await submit(page, state);
     ok('у замовленні його немає', post.sizes, cartWith({ TEE_M: 1 }));
@@ -483,6 +487,22 @@ const groups = {
     await setVisibility(page, 'visible');
     ok('склад повернувся — повідомлення зникло', await until(() => alerts(page), []), []);
     ok('і можна платити', [await payText(page), await blocked(page)], [sum(TEE, 1), 'false']);
+
+    // Річ зникає зі складу, поки вікно відкрите.
+    const comeBack = async () => {
+      await setVisibility(page, 'hidden');
+      await setVisibility(page, 'visible');
+    };
+    state.stock = { TEE_M: false };
+    await comeBack();
+    ok('зникла при відкритому вікні — рядок є', await until(() => alerts(page), [leftOut('TEE_M')]), [leftOut('TEE_M')]);
+    const button = await payButton(page).boundingBox();
+    const line = await dialog(page).getByRole('alert').boundingBox();
+    const gap = line.y - (button.y + button.height);
+    ok('одразу під кнопкою оплати', gap >= 0 && gap < 40, true);
+    state.stock = {};
+    await comeBack();
+    ok('повернулась — рядка немає', await until(() => alerts(page), []), []);
     ok('помилки', state.errors, []);
     await context.close();
   },

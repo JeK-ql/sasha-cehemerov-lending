@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { Product } from '@/lib/products';
+import { variantKeys, variantTitle, type Product } from '@/lib/products';
 import type { CheckoutFormState } from '@/lib/types';
 import { draftKey, payableSizes } from '@/lib/cart';
 import {
@@ -205,6 +205,9 @@ export function CheckoutForm({ product }: { product: Product }) {
   };
 
   const changeSize = (key: string, delta: 1 | -1) => {
+    // Поки запит у дорозі, кошик не міняється: оплата має збігтися з тим, що
+    // покупець бачить.
+    if (submitting) return;
     if (changeCartSize(key, delta) && delta > 0) {
       markTouched('sizes');
       pulsePrice();
@@ -230,6 +233,15 @@ export function CheckoutForm({ product }: { product: Product }) {
   const blocked = Boolean(notice?.missing?.length);
   // Вікно педалі не міняється: «розібрали» лишається на старому місці, вгорі.
   const soldOutOnTop = !product.items && Boolean(notice?.availability);
+
+  // Обране, але вже розпродане: сума на кнопці поменшала, а пояснення біля
+  // самого розміру далеко вгорі. Названого в повідомленні 409 двічі не кажемо.
+  const leftOut = product.items
+    ? variantKeys(product).filter(
+        (key) =>
+          shown.sizes[key] > 0 && shown.payable[key] === 0 && !notice?.missing?.includes(key),
+      )
+    : [];
 
   // Одне місце для платіжних повідомлень під кнопкою.
   const payNotice = !widgetReady && widgetBlocked ? WIDGET_BLOCKED_MSG : payError;
@@ -455,6 +467,13 @@ export function CheckoutForm({ product }: { product: Product }) {
       {notice && !soldOutOnTop && (
         <p key={notice.id} ref={revealNotice} className={styles.payError} role="alert">
           {notice.text}
+        </p>
+      )}
+      {leftOut.length > 0 && (
+        <p className={styles.payError} role="alert">
+          {leftOut
+            .map((key) => `${variantTitle(product, key)} зараз немає в наявності, у суму не входить`)
+            .join('\n')}
         </p>
       )}
 

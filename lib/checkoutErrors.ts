@@ -23,7 +23,8 @@ export function missingText(product: Product, keys: string[]): string {
   return keys
     .map(
       (key) =>
-        `${variantTitle(product, key)}: такої кількості вже немає. Зменште кількість або приберіть річ`,
+        `${variantTitle(product, key)}: такої кількості вже немає. Зменште кількість або приберіть річ. ` +
+        'Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин',
     )
     .join('\n');
 }

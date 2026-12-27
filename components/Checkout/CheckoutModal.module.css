@@ -161,6 +161,10 @@
 /* Одна гарнітура на все вікно: кнопки, підписи й помилки, які в інших темах
    набрані Oswald і моноширинним. */
 .panel[data-theme='smoke'] * { font-family: 'KyivTypeSans', system-ui, sans-serif; }
+/* Назви речей пишуться як є: «ОБожеМій» — гра слів. Рядок матеріалу теж без
+   великих літер і розрядки. */
+.panel[data-theme='smoke'] .orderName { text-transform: none; }
+.panel[data-theme='smoke'] .orderMeta { text-transform: none; letter-spacing: normal; }
 /* Жирним — лише назви, ціни, розміри й сума. */
 .panel[data-theme='smoke'] .orderName,
 .panel[data-theme='smoke'] .itemPrice,
