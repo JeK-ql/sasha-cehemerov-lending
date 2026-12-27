@@ -1,0 +1,16 @@
+<!doctype html><html lang="uk" data-scroll-behavior="smooth"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+*{box-sizing:border-box;margin:0}:root{--h:72px}
+html{scroll-behavior:smooth;overscroll-behavior:none}
+html:has([data-snap]){scroll-snap-type:y mandatory;scroll-padding-top:var(--h)}
+@media (max-height:500px){html:has([data-snap]){scroll-snap-type:none}}
+body{overflow-x:clip;color:#fff;background:#081564}
+main{display:flex;flex-direction:column;min-height:100vh}
+header{position:sticky;top:0;height:var(--h);background:#081564;z-index:4}
+section{height:calc(100svh - var(--h));min-height:420px;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column}
+.g{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.g>div{flex:0 0 100%;scroll-snap-align:center;background:#1a3bb0;border:4px solid #fff}
+.buy{height:210px}footer{height:150px;scroll-snap-align:end;background:#05103f}
+</style><main data-snap><header>лого</header>
+<section id="futbolka"><div class="g"><div>1</div><div>2</div><div>3</div></div><div class="buy"><button>Забрати</button></div></section>
+<section id="longsliv"><div class="g"><div>1</div><div>2</div><div>3</div></div><div class="buy"><button>Забрати</button></div></section>
+<footer>футер</footer></main></html>

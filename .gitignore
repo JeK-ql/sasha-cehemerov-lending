@@ -47,3 +47,4 @@ next-env.d.ts
 
 # Google service-account key (Sheets) — секрет, ніколи не комітити
 google-service-account.json
+openspec/changes/**/.work/
