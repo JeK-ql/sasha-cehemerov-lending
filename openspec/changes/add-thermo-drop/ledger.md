@@ -48,3 +48,8 @@ Task 1.1: commit a425804, review: 1 Important (часовий пояс), 1 Minor
 Task 1.1: minor: pedal-baseline.mjs ховає причину, коли сервер не стартує - виправляється в тому ж раунді
 Task 1.1: fix round 1/5 (2 addressed, 0 open; commits 4c5184b..9a8c589)
 Task 1.1: complete (commits 29f93fd..9a8c589, review clean)
+Task 1.2: minor (deferred): app/api/checkout/route.ts:92 - availability і missing читаються двома запитами, можуть суперечити одне одному
+Task 1.2: minor (deferred): lib/telegram.ts:50 - назва варіанта без esc()
+Task 1.2: minor (deferred): app/api/checkout/route.test.ts - немає тесту відкату, коли createPendingOrder падає після резерву
+Task 1.2: note for 3.1: missing може бути [], потрібне загальне повідомлення; форма має надсилати expectedAmount
+Task 1.2: complete (commits ff300d2..2e6f634, review clean)
