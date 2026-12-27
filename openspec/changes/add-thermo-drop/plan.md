@@ -72,7 +72,6 @@
 | `scripts/stock-variants.json` (новий) | Порядок і назви варіантів для команди залишків |
 | `lib/__tests__/helpers/fakeMongo.ts` (новий) | Спільна фальшива база для тестів |
 | `openspec/changes/add-thermo-drop/checks/*` (нові) | Браузерні перевірки й порівняння знімків |
-| `DESIGN.md` (новий) | Кольори, шрифти, відступи й компоненти синьої теми |
 
 ---
 
@@ -232,7 +231,7 @@
 **Files:**
 - Create: `scripts/prepare-thermo-assets.mjs`
 - Modify: `package.json:5-14`, `.gitignore:3-6`
-- Create: `public/thermo-tee-1.webp` … `public/thermo-tee-6.webp`, `public/thermo-long-1.webp` … `public/thermo-long-7.webp`, `public/thermo-tee.mp4`, `public/thermo-long.mp4`, `public/thermo-tee-poster.webp`, `public/thermo-long-poster.webp`, `public/logo-dymna.png`, `public/og-thermo.jpg`, `public/og-thermo-tee.jpg`, `public/og-thermo-long.jpg`
+- Create: `public/thermo-tee-1.webp` … `public/thermo-tee-6.webp`, `public/thermo-long-1.webp` … `public/thermo-long-7.webp`, `public/thermo-tee.mp4`, `public/thermo-long.mp4`, `public/thermo-tee-poster.webp`, `public/thermo-long-poster.webp`, `public/logo-dymna.png`, `public/og-thermo.jpg`
 
 **Interfaces:**
 - Consumes: назви файлів у `Slide.src`, `poster`, `DropItem.thumb`, `DropItem.ogImage` із 1.1
@@ -243,8 +242,8 @@
 - Фото: WebP шириною 1400, кожне до 350 КБ. Порядок номерів: футболка `01_sira`, `02_dolonia`, `04_prynt`, `05_slid_doloni`, `06_komir`, `03_bila`; лонгслів `01_pered_siryi`, `03_pered_dym`, `04_spyna_sira`, `06_spyna_dym`, `07_rukav`, `02_pered_bilyi`, `05_spyna_bila`.
 - Відео: футболка з `Dymna_reel_v7_1.mp4`, лонгслів із `Dymna_reel_v7.mp4`. H.264, без звукової доріжки, до 2.5 МБ кожне, початок відтворення без повного завантаження.
 - Лого: біле, прозоре тло, 944×183, взяте із шару `Layer 1` файлу `header.tif`. Скрипт завершується з помилкою, якщо шар не знайдено або картинка порожня.
-- Картинка для соцмереж 1200×630 показує обидві речі на `#081564`, картинки товарів показують по одній речі.
-- Повторний запуск дає ті самі файли й не чіпає інших у `public/`.
+- Картинка для соцмереж 1200×630 показує обидві речі на `#081564`. Картинкою кожного товару є його перше фото.
+- Скрипт не чіпає інших файлів у `public/`.
 
 **Boundaries:** `new/` лишається на місці й додається в `.gitignore`. Старі файли в `public/` не видаляються, бо їх кешують браузери й використовують старі посилання.
 
@@ -265,9 +264,7 @@
 ### Task 2.2: Синя тема сайту
 
 **Files:**
-- Create: `DESIGN.md`
-- Modify: `AGENTS.md`, `app/globals.css:1-100`, `app/layout.tsx:38-45`, `components/Header/Header.tsx`, `components/Header/Header.module.css`, `components/Footer/Footer.module.css`, `components/Legal/LegalPage.module.css`, `app/not-found.tsx:10`, `app/maintenance/page.tsx`, `app/page.tsx`, `lib/products.ts:51`, `app/not-found.module.css`, `app/error.module.css`, `app/maintenance/maintenance.module.css`, `components/ThankYou/ThankYou.module.css`, `components/Checkout/CheckoutModal.module.css:33-95`
-- Test: `lib/__tests__/theme.test.ts`
+- Modify: `app/globals.css:1-100`, `app/layout.tsx:38-45`, `components/Header/Header.tsx`, `components/Header/Header.module.css`, `components/Footer/Footer.module.css`, `components/Legal/LegalPage.module.css`, `app/not-found.tsx:10`, `app/maintenance/page.tsx`, `app/page.tsx`, `lib/products.ts:51`, `app/not-found.module.css`, `app/error.module.css`, `app/maintenance/maintenance.module.css`, `components/ThankYou/ThankYou.module.css`, `components/Checkout/CheckoutModal.module.css:33-95`
 
 **Interfaces:**
 - Consumes: `public/logo-dymna.png` із 2.1; тема `smoke` із 1.1
@@ -280,20 +277,17 @@
 - `/pedal` на знімках до й після збігається, включно з вікном замовлення. Краї сторінки під час перетягування і колір смуги браузера на `/pedal` теж лишаються як були. Значення `--ink`, `--bg`, `--grey` і `--red` не змінюються, бо їх використовує педаль.
 - Лого має текстову назву «Димна Суміш», на 390 px видно повністю. Підпису «DROP 01 // …» у хедері більше немає: `Header` не приймає `caption`, поле `headerCaption` прибрано з реєстру.
 - У темі `smoke` немає тексту, дрібнішого за 11 px.
-- Кожна пара кольорів тексту й фону з `DESIGN.md` має контраст не менше 4.5:1.
+- Текст читається на синьому: кольори лише з Global Constraints, їхній контраст уже пораховано в design.md D10.
 
 **Boundaries:** тексти сторінок змінює 4.1. Розмітка вікна замовлення змінюється в 3.1. Нові шрифти не додаються.
 
 **Verify:**
-- `npx vitest run lib/__tests__/theme.test.ts` проходить
-- `node "$HOME/.claude/skills/design-builder/scripts/design-system.mjs" check DESIGN.md` завершується з кодом 0
+- `npm test`, `npx tsc --noEmit` і `npm run lint` чисті, `pedal-baseline.mjs` не бачить різниці
 - Знімки шести сторінок і `/pedal` на 1440×900 і 390×844
 
 **Step 1: Еталон.** Переконатися, що `pedal-baseline.mjs` до змін цієї задачі не бачить різниці з еталоном із 1.1.
 
-**Step 2: Тест.** У `theme.test.ts` прочитати змінні з `globals.css` і порахувати контраст для основного, другорядного й акцентного тексту, а також кольорів `smoke` із `CheckoutModal.module.css` і межі 3:1 для елементів керування. Очікується FAIL, бо змінних ще немає.
-
-**Step 3: Реалізація.** Створити `DESIGN.md` за форматом скіла `design-builder`, перенести ролі в `globals.css`, замінити використання `--ink`, `--bg`, `--grey` і `--red` у перелічених файлах. Стилі `ink` та `acid` вікна не чіпати. В `AGENTS.md` додати вказівник на `DESIGN.md`.
+**Step 3: Реалізація.** Додати ролі кольорів у `globals.css`, замінити використання `--ink`, `--bg`, `--grey` і `--red` у перелічених файлах. Стилі `ink` та `acid` вікна не чіпати.
 
 **Step 4: Побачити успіх.** Виконати команди з Verify й порівняти знімки педалі.
 
@@ -433,7 +427,7 @@
 ### Task 4.1: Тексти, пошук і соцмережі
 
 **Files:**
-- Modify: `lib/structuredData.ts:8-70`, `app/layout.tsx:12-36`, `app/page.tsx`, `app/offer/page.tsx:17-62`, `app/returns/page.tsx:17`, `app/not-found.tsx`, `public/llms.txt`, `README.md`
+- Modify: `lib/structuredData.ts:8-70`, `app/layout.tsx:12-36`, `app/page.tsx`, `app/offer/page.tsx:17-62`, `app/returns/page.tsx:17`, `app/not-found.tsx`, `public/llms.txt`
 - Test: `lib/__tests__/structuredData.test.ts`
 
 **Interfaces:**
@@ -449,7 +443,6 @@
 - Картка посилання на головну показує `og-thermo.jpg`.
 - В оферті товаром названі футболка «Димна Суміш 2017», лонгслів «ОБожеМій» та інша продукція на сайті.
 - На 404 немає «DROP 01» і старої футболки. Описи товарів кажуть, що річ світлішає від тепла. `llms.txt` описує нові товари, звичайні ціни й дати знижки.
-- README містить команду залишків для `DROP02` і команду `assets:thermo`.
 - Пошук по `app`, `components` і `public/llms.txt` не знаходить «too much яром».
 
 **Boundaries:** інші пункти оферти й умови повернення не змінюються. Записи `DROP01` у реєстрі лишаються.
@@ -483,8 +476,7 @@
 
 **Behavior:**
 - Усі команди з розділу Verification проходять на фінальному стані гілки.
-- Кожен сценарій специфікацій має позначку: який тест або яка перевірка в браузері його підтверджує.
-- `launch.md` містить кроки для власника: залишки від замовника (футболка M 9, L 10, XL 9; лонгслів M 11, L 12, XL 11), дата `startsAt`, команда `npm run seed:stock -- DROP02 9 10 9 11 12 11`, розгортання, перевірка трьох видів кошика до кроку оплати, відкат. Перевірка на справжньому iPhone власника стоїть до злиття в `main`, з командою для відкриття тестової збірки в домашній Wi-Fi мережі. Після запуску власник робить одну справжню оплату «футболка + лонгслів» із поверненням коштів і звіряє таблицю, Telegram та залишки.
+- `launch.md` на одну сторінку містить кроки для власника: залишки від замовника (футболка M 9, L 10, XL 9; лонгслів M 11, L 12, XL 11), дата `startsAt`, команда `npm run seed:stock -- DROP02 9 10 9 11 12 11`, розгортання, перевірка трьох видів кошика до кроку оплати, відкат. Перевірка на справжньому iPhone власника стоїть до злиття в `main`, з командою для відкриття тестової збірки в домашній Wi-Fi мережі. Після запуску власник робить одну справжню оплату «футболка + лонгслів» із поверненням коштів і звіряє таблицю, Telegram та залишки.
 - У `launch.md` сказано, що перевірка на справжньому сайті створить заявку в Telegram і на 10 хвилин зарезервує річ.
 - `startsAt` збігається з днем запуску.
 
@@ -498,7 +490,7 @@
 
 **Step 2: Браузер.** На зібраному сайті з підміненими ключами пройти шлях: футболка M ×2, лонгслів L ×1, вікно, прибирання речі, обидві помилки `409`, екран подяки. Окремо пройти «форма → сервер» без підміни `/api/checkout`. Перевірити сам перехід: локально, без коміту, поставити `endsAt` на кілька хвилин уперед, зібрати один раз, відкрити сторінку й дочекатися межі. Стара вкладка отримує `price-changed`, оновлена показує 2600 і 3200 без нової збірки. Потім повернути значення. `git diff lib/products.ts` після цього має бути порожнім. Перевірити `/pedal`.
 
-**Step 3: Критика вигляду.** Пройти цикл завершення скіла `design-builder` на знімках 1440 і 390 px і виправити знайдене.
+**Step 3: Вигляд.** Переглянути знімки 1440 і 390 px, виправити помітне, показати власнику.
 
 **Step 4: Документ запуску.** Написати `launch.md` і показати власнику.
 
