@@ -157,7 +157,11 @@ var VOICE = {
       leaders: `Leaders`,
       name: `Your name`,
       badName: `2–16 letters, one alphabet, one space, no emoji`,
-      taken: `This name is taken`,
+      login: `Sign in`,
+      logout: `Sign out`,
+      sync: `One profile on the web and on your phone`,
+      open: `Open`,
+      privacy: `CheddaBoards stores your name, score and, after sign-in, email`,
       offline: `No connection`,
       first: `Be the first!`,
       guide: `Dodge tomatoes
@@ -183,7 +187,11 @@ Hit back notes!`,
       leaders: `Лідери`,
       name: `Твоє ім’я`,
       badName: `2–16 літер, одна абетка, один пробіл, без емодзі`,
-      taken: `Цей нік уже зайнято`,
+      login: `Увійти`,
+      logout: `Вийти`,
+      sync: `Один профіль на сайті й у телефоні`,
+      open: `Відкрити`,
+      privacy: `CheddaBoards зберігає ім’я, рекорд, а після входу й email`,
       offline: `Немає зв’язку`,
       first: `Стань першим!`,
       guide: `Уникай томатів
@@ -209,7 +217,11 @@ Hit back notes!`,
       leaders: `Bestenliste`,
       name: `Dein Name`,
       badName: `2–16 Buchstaben, ein Alphabet, ein Leerzeichen, keine Emojis`,
-      taken: `Der Name ist vergeben`,
+      login: `Anmelden`,
+      logout: `Abmelden`,
+      sync: `Ein Profil im Web und auf dem Handy`,
+      open: `Öffnen`,
+      privacy: `CheddaBoards speichert Name, Rekord und nach der Anmeldung die E-Mail`,
       offline: `Keine Verbindung`,
       first: `Sei der Erste!`,
       guide: `Weiche Tomaten aus
@@ -1628,12 +1640,16 @@ var MenuScene = class extends Scene {
       ((this.over = !0), (this.points = totalPoints(this.beaten, this.eggs, this.pedals)));
       let e = this.points > save.top;
       (e && ((save.top = this.points), persist()),
-        finishRun(this.ticket, {
-          bosses: this.beaten,
-          eggs: this.eggs,
-          pedals: this.pedals,
-          seconds: Math.floor(this.lived),
-        }),
+        finishRun(
+          this.ticket,
+          {
+            bosses: this.beaten,
+            eggs: this.eggs,
+            pedals: this.pedals,
+            seconds: Math.floor(this.lived),
+          },
+          this.points,
+        ),
         shout(`dead`),
         this.dropTomatoes());
       let { player: t, boss: n, glow: r } = this;

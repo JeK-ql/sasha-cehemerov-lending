@@ -27,6 +27,8 @@ const gameCsp = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  // Таблиця лідерів і вхід — public/game/board.js.
+  "connect-src 'self' https://api.cheddaboards.com",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",

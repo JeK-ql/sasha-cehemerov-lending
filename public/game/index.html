@@ -31,8 +31,18 @@
     <div class="own" hidden></div>
     <footer>
       <form><input maxlength="16" autocomplete="nickname" enterkeyhint="done"><button aria-label="OK">✓</button></form>
-      <div class="row"><span class="hint" role="status"></span></div>
+      <div class="row"><span class="hint" role="status"></span><button class="login" type="button"></button></div>
+      <a class="privacy" href="https://cheddaboards.com/privacy" target="_blank" rel="noopener" data-t="privacy"></a>
     </footer>
+    <div class="link" hidden>
+      <button class="x" type="button" aria-label="Закрити">✕</button>
+      <span data-t="sync"></span>
+      <img class="qr" alt="QR-код для входу">
+      <b class="code"></b>
+      <a class="open" target="_blank" rel="noopener" data-t="open"></a>
+      <span>Google · Apple</span>
+      <a class="privacy" href="https://cheddaboards.com/privacy" target="_blank" rel="noopener" data-t="privacy"></a>
+    </div>
   </section>
   <div id="load"><canvas width="181" height="240"></canvas><div><i></i></div><img src="/game/assets/run/hand.svg" alt="Натисни"></div>
   <script src="/game/loader.js" type="module"></script>

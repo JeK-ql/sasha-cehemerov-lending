@@ -1,24 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanName, isPlausible, nameKey, runPoints } from '../game';
-
-describe('cleanName', () => {
-  it.each([
-    ['Саша', 'Саша'],
-    ['  Саша   Чемеров ', 'Саша Чемеров'],
-    ['Мар’яна', "Мар'яна"],
-    ['Björk', 'Björk'],
-    ['Їжак', 'Їжак'],
-  ])('%j → %j', (raw, name) => expect(cleanName(raw)).toBe(name));
-
-  it.each(['', 'Я', 'Саша1', 'Сaша' /* латинська a */, 'а б в', 'ДужеДовгеІмяГравця', '🔥🔥', '<b>', 'Гість 123456'])(
-    'відхиляє %j',
-    (raw) => expect(cleanName(raw)).toBeNull(),
-  );
-
-  it('регістр і вид апострофа не роблять нік новим', () => {
-    expect(nameKey(cleanName('МАР’ЯНА')!)).toBe(nameKey(cleanName("Мар'яна")!));
-  });
-});
+import { isPlausible, runPoints } from '../game';
 
 describe('забіг', () => {
   const run = { bosses: 3, eggs: 12, pedals: 2, seconds: 90 };

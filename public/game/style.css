@@ -354,3 +354,53 @@ body {
   opacity: 0.85;
   font-weight: 400;
 }
+#board .login {
+  text-underline-offset: 0.25em;
+  white-space: nowrap;
+  padding: 0.7em 0;
+  text-decoration: underline;
+}
+#board .link {
+  text-align: center;
+  background: #0c0203f2;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1.2em;
+  padding: 2em;
+  display: flex;
+  position: absolute;
+  inset: 0;
+}
+#board .qr {
+  border-radius: 0.8em;
+  width: 13em;
+}
+#board .code {
+  letter-spacing: 0.05em;
+  -webkit-user-select: text;
+  user-select: text;
+  font-size: 1.6em;
+}
+#board .open {
+  background: #f0281e;
+  border-radius: 2em;
+  padding: 0.8em 1.8em;
+  font-size: 1.2em;
+}
+#board .x {
+  width: 1.6em;
+  font-size: 2em;
+  position: absolute;
+  top: 0.2em;
+  right: 0.4em;
+}
+#board .privacy {
+  text-align: center;
+  opacity: 0.7;
+  padding: 0.3em 0;
+  font-size: 0.85em;
+  font-weight: 400;
+  text-decoration: underline;
+  display: block;
+}
