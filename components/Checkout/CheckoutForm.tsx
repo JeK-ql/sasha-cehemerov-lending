@@ -55,6 +55,15 @@ export function CheckoutForm({ product }: { product: Product }) {
     total,
     count,
   } = useCheckout();
+  // Щойно оплачене. Вікно живе, поки вантажиться подяка, а кошик уже порожній:
+  // тоді показуємо цей знімок і нічого не приймаємо.
+  const [paidOrder, setPaidOrder] = useState<{
+    sizes: Record<string, number>;
+    payable: Record<string, number>;
+    total: number;
+    count: number;
+  } | null>(null);
+  const shown = paidOrder ?? { sizes, payable, total, count };
   // Ленивий ініт із чернетки. Форма монтується лише на клієнті (модалка до
   // відкриття рендерить null), тож читати localStorage тут безпечно — SSR її
   // не рендерить, розбіжності гідратації немає.
@@ -109,12 +118,14 @@ export function CheckoutForm({ product }: { product: Product }) {
 
   // Зберігаємо чернетку на кожну зміну — рефреш/повторне відкриття її відновлять.
   useEffect(() => {
+    // Після оплати чернетку прибрано, і повертати її не можна.
+    if (paidOrder) return;
     try {
       localStorage.setItem(draftKey(product.id), JSON.stringify(data));
     } catch {
       /* сховище недоступне (приватний режим) — не критично */
     }
-  }, [data, product.id]);
+  }, [data, product.id, paidOrder]);
 
   const markTouched = (k: FieldKey) =>
     setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
@@ -151,7 +162,7 @@ export function CheckoutForm({ product }: { product: Product }) {
   };
 
   // Замовляється лише доступне: розпродане лишається в кошику, але не тут.
-  const order: CheckoutFormState = { ...data, sizes: payable };
+  const order: CheckoutFormState = { ...data, sizes: shown.payable };
   const errors = validateCheckout(order);
   const valid = Object.keys(errors).length === 0;
   const visibleError = (k: FieldKey): string | undefined =>
@@ -208,7 +219,9 @@ export function CheckoutForm({ product }: { product: Product }) {
       new Widget().run(
         params,
         () => {
-          // Оплату прийнято: чистимо кошик і чернетку, ведемо на подяку.
+          // Оплату прийнято: заморожуємо вікно, чистимо кошик і чернетку,
+          // ведемо на подяку.
+          setPaidOrder({ sizes, payable, total, count });
           clearCart();
           window.location.assign(`${product.path}?paid=1${ref}`);
         },
@@ -230,13 +243,13 @@ export function CheckoutForm({ product }: { product: Product }) {
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
-      <ProductSummary product={product} sizes={payable} />
+    <form className={styles.form} onSubmit={handleSubmit} inert={paidOrder !== null}>
+      <ProductSummary product={product} sizes={shown.payable} />
 
       {product.showVariantPicker && (
         <VariantPicker
           product={product}
-          sizes={sizes}
+          sizes={shown.sizes}
           available={available}
           stockMsg={stockMsg}
           error={visibleError('sizes')}
@@ -350,7 +363,7 @@ export function CheckoutForm({ product }: { product: Product }) {
         >
           {submitting ? 'ЗАЧЕКАЙТЕ…' : !widgetReady ? 'ГОТУЄМО ОПЛАТУ…' : (
             <span ref={priceRef} className={styles.payAmount}>
-              {total} ₴{product.showVariantPicker ? ` (×${count})` : ''}
+              {shown.total} ₴{product.showVariantPicker ? ` (×${shown.count})` : ''}
             </span>
           )}
         </button>

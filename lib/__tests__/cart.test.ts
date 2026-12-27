@@ -3,6 +3,9 @@ import {
   cartKey,
   changeQuantity,
   draftKey,
+  hasUnavailable,
+  latestOnly,
+  parseCart,
   payableSizes,
   paymentVerdict,
   restoreCart,
@@ -133,5 +136,42 @@ describe('paymentVerdict: ok — єдиний випадок, коли коши�
     ['fail', null, false, 'fail'],
   ] as const)('paid=%s, статус %s, остання спроба %s → %s', (state, status, last, expected) => {
     expect(paymentVerdict(state, status, last)).toBe(expected);
+  });
+});
+
+describe('parseCart: сирий рядок зі сховища', () => {
+  it('читає збережений кошик', () => {
+    expect(parseCart(DROP, '{"TEE_M":2,"LONG_XL":1}')).toEqual({ ...EMPTY, TEE_M: 2, LONG_XL: 1 });
+  });
+
+  it.each([null, '{broken', 'null', '7'])('ключ прибрано або зіпсовано (%j) — порожній кошик', (raw) => {
+    expect(parseCart(DROP, raw)).toEqual(EMPTY);
+  });
+
+  it('у педалі й без ключа 1 штука', () => {
+    expect(parseCart(PEDAL, null)).toEqual({ STANDARD: 1 });
+  });
+});
+
+describe('hasUnavailable: чи є чого перепитувати', () => {
+  it.each([
+    [null, false],
+    [{}, false],
+    [{ TEE_M: true, LONG_L: true }, false],
+    [{ TEE_M: true, LONG_L: false }, true],
+    [{ STANDARD: false }, true],
+  ])('%j → %s', (available, expected) => {
+    expect(hasUnavailable(available)).toBe(expected);
+  });
+});
+
+describe('latestOnly: відповідь, яку вже випередили, не застосовується', () => {
+  it('чинна лише остання заявка', () => {
+    const claim = latestOnly();
+    const slow = claim();
+    expect(slow()).toBe(true);
+    const fresh = claim();
+    expect(slow()).toBe(false);
+    expect(fresh()).toBe(true);
   });
 });

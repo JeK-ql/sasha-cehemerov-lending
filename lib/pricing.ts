@@ -34,6 +34,11 @@ export function priceList(product: Product, now: Date): PriceList {
   );
 }
 
+/** Чи ті самі ціни. Прайс із сервера щоразу новий обʼєкт, тому порівнюється вміст. */
+export function samePrices(a: PriceList, b: PriceList): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function cartTotal(prices: PriceList, sizes: Record<string, number>): number {
   return Object.entries(sizes).reduce(
     (sum, [key, n]) => sum + (n ? n * prices[key].current : 0),

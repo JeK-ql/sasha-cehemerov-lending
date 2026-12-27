@@ -41,6 +41,38 @@ export function restoreCart(product: Product, raw: unknown): Record<string, numb
   return sizes;
 }
 
+/** Кошик із рядка сховища; null — ключа немає. Зіпсований рядок — порожній кошик. */
+export function parseCart(product: Product, raw: string | null): Record<string, number> {
+  let stored: unknown = null;
+  try {
+    stored = JSON.parse(raw ?? 'null');
+  } catch {
+    /* зіпсоване читається як порожнє */
+  }
+  return restoreCart(product, stored);
+}
+
+/** Як часто перепитуємо наявність, поки чогось немає. */
+export const STOCK_RETRY_MS = 60_000;
+/** Скільки разів поспіль: із запасом на резерв, який живе 10 хвилин. */
+export const STOCK_RETRY_LIMIT = 15;
+
+export function hasUnavailable(available: Record<string, boolean> | null): boolean {
+  return available !== null && Object.values(available).includes(false);
+}
+
+/**
+ * Кожна нова заявка знецінює попередні: claim() повертає перевірку «чи я ще
+ * остання». Так повільна відповідь наявності не затирає свіжішу.
+ */
+export function latestOnly() {
+  let last = 0;
+  return () => {
+    const mine = ++last;
+    return () => mine === last;
+  };
+}
+
 /**
  * Те, що піде в замовлення. Розпроданий варіант дає 0, але з кошика не
  * зникає: він повернеться сам, щойно знову буде в наявності.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cartTotal, priceList, saleLabel, saleLastDay } from '../pricing';
+import { cartTotal, priceList, saleLabel, saleLastDay, samePrices } from '../pricing';
 import { PRODUCTS } from '../products';
 
 const SALE = { startsAt: '2026-12-28T00:00:00+02:00', endsAt: '2027-01-01T00:00:00+02:00' };
@@ -75,5 +75,17 @@ describe('дати знижки за Києвом', () => {
 
   it('останній день — доба перед endsAt, а не доба самого endsAt', () => {
     expect(saleLastDay('2027-01-01T00:00:00+02:00')).toBe('2026-12-31');
+  });
+});
+
+describe('samePrices', () => {
+  it('новий обʼєкт із тими самими цінами — те саме', () => {
+    expect(samePrices(priceList(PRODUCTS.DROP02, AFTER), priceList(PRODUCTS.DROP02, AFTER))).toBe(true);
+  });
+
+  it('кінець знижки — інші ціни', () => {
+    expect(
+      samePrices(priceList(PRODUCTS.DROP02, LAST_SECOND), priceList(PRODUCTS.DROP02, AFTER)),
+    ).toBe(false);
   });
 });
