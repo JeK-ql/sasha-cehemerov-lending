@@ -401,6 +401,7 @@ const groups = {
     ok('порожній кошик: оплата недоступна', [await payText(page), await blocked(page)], [sum(0, 0), 'true']);
     await payButton(page).click({ force: true });
     ok('і одна підказка про розмір', await dialog(page).getByText('Оберіть розмір').count(), 1);
+    ok('її видно на екрані', await onScreen(dialog(page).getByText('Оберіть розмір')), true);
 
     await closeWindow(page);
     await openFrom(page, 'long');

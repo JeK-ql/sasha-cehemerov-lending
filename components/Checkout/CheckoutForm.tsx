@@ -239,6 +239,10 @@ export function CheckoutForm({ product }: { product: Product }) {
     if (submitting || blocked) return;
     if (!valid) {
       setSubmitAttempted(true);
+      // Підказка про розмір стоїть далеко вгорі від кнопки: ведемо до неї.
+      if (errors.sizes && items) {
+        e.currentTarget.querySelector('[role="group"]')?.scrollIntoView({ block: 'center' });
+      }
       return;
     }
     // Віджет перевіряємо ДО /api/checkout: той запит резервує товар на складі
