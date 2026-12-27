@@ -1,7 +1,7 @@
 # Pre-apply audit: add-thermo-drop
 
 Verdict: PASS
-Artifacts-Hash: 18b7d9f0270df454
+Artifacts-Hash: 7a0a04563500d210
 
 Audited: 2026-12-27, HEAD 82334be · Auditors: одна сесія виконала обидва проходи (A: твердження проти коду, B: зміна проти себе й поведінки в роботі). Окремих агентів не залучали.
 
@@ -51,3 +51,4 @@ Audited: 2026-12-27, HEAD 82334be · Auditors: одна сесія викона�
 - 2026-12-27, задача 1.3: кнопка купівлі блокувалася до перезавантаження, бо наявність питали лише під час завантаження й відкриття вікна - `components/Checkout/useSoldOut.ts:16`. Додано повторний запит у plan 1.3; резерв живе 10 хвилин - `lib/inventory.ts:15`.
 - 2026-12-27: порядок чисел у команді залишків звірено зі `scripts/stock-variants.json`: TEE_M, TEE_L, TEE_XL, LONG_M, LONG_L, LONG_XL.
 - 2026-12-27: обсяг зменшено за проханням власника, нових тверджень про код немає.
+- 2026-12-27, нова головна (G9): наявні `components/ProductHero/ProductHero.tsx` і `components/BuyOverlay/BuyOverlay.tsx` уже показують відео на весь екран і кнопку; обидва відео 720×1280 без звуку, 2.5 МБ, із заставками - `lib/products.ts:261`, `lib/products.ts:314`; розміри й кількість у вікні вже дає `components/Checkout/VariantPicker.tsx`.
