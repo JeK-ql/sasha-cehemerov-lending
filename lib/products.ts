@@ -135,7 +135,7 @@ export interface Product {
 // Знижка нового дропу: з початку дня запуску до нового року за Києвом.
 // Якщо запуск переїде — міняється лише startsAt.
 const DROP02_SALE_DATES = {
-  startsAt: '2026-12-28T00:00:00+02:00',
+  startsAt: '2026-12-27T00:00:00+02:00',
   endsAt: '2027-01-01T00:00:00+02:00',
 };
 const TEE_PRICE = { price: 2600, sale: { price: 2500, ...DROP02_SALE_DATES } };

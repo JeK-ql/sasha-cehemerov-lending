@@ -6,7 +6,7 @@
 - Name: Футболка «Димна Суміш 2017»
 - Type: T-shirt
 - Regular price: 2600 UAH
-- Sale: reduced price from 2026-12-28 to 2026-12-31 inclusive (Kyiv time); the current price is on the site
+- Sale: reduced price from 2026-12-27 to 2026-12-31 inclusive (Kyiv time); the current price is on the site
 - Sizes: M, L, XL
 - SKU: DROP02-TEE
 - Material: thermochromic cotton (коттон термохром) — grey, turns lighter from warmth
@@ -19,7 +19,7 @@
 - Name: Лонгслів «ОБожеМій»
 - Type: Long-sleeve t-shirt
 - Regular price: 3200 UAH
-- Sale: reduced price from 2026-12-28 to 2026-12-31 inclusive (Kyiv time); the current price is on the site
+- Sale: reduced price from 2026-12-27 to 2026-12-31 inclusive (Kyiv time); the current price is on the site
 - Sizes: M, L, XL
 - SKU: DROP02-LONG
 - Material: thermochromic cotton (коттон термохром) — grey, turns lighter from warmth

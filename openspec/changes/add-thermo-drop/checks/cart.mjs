@@ -88,7 +88,7 @@ async function startServer() {
 
 // Ціни залежать від дня запуску перевірки, тому обидва прайси вписані руками.
 const ON_SALE =
-  Date.now() >= Date.parse('2026-12-28T00:00:00+02:00') &&
+  Date.now() >= Date.parse('2026-12-27T00:00:00+02:00') &&
   Date.now() < Date.parse('2027-01-01T00:00:00+02:00');
 const TEE = ON_SALE ? 2500 : 2600;
 const LONG = ON_SALE ? 3000 : 3200;
@@ -376,7 +376,7 @@ const groups = {
     const prices = await dialog(page).innerText();
     ok(
       'ціни речей',
-      [/2600 грн/.test(prices), /3200 грн/.test(prices), /2500 грн/.test(prices), /3000 грн/.test(prices), /знижка 28\.12–31\.12/.test(prices)],
+      [/2600 грн/.test(prices), /3200 грн/.test(prices), /2500 грн/.test(prices), /3000 грн/.test(prices), /знижка 27\.12–31\.12/.test(prices)],
       [true, true, ON_SALE, ON_SALE, ON_SALE],
     );
     ok('без технічних ключів', /TEE_|LONG_/.test(prices), false);

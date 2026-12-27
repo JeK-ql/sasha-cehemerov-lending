@@ -67,7 +67,7 @@ export function saleLastDay(endsAt: string): string {
   return kyivDate(Date.parse(endsAt) - 1);
 }
 
-/** «знижка 28.12–31.12» */
+/** «знижка 27.12–31.12» */
 export function saleLabel(sale: { startsAt: string; endsAt: string }): string {
   const dayMonth = (date: string) => `${date.slice(8)}.${date.slice(5, 7)}`;
   return `знижка ${dayMonth(kyivDate(Date.parse(sale.startsAt)))}–${dayMonth(saleLastDay(sale.endsAt))}`;

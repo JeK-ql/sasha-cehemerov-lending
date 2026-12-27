@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cartTotal, priceList, saleLabel, saleLastDay, samePrices } from '../pricing';
 import { PRODUCTS } from '../products';
 
-const SALE = { startsAt: '2026-12-28T00:00:00+02:00', endsAt: '2027-01-01T00:00:00+02:00' };
+const SALE = { startsAt: '2026-12-27T00:00:00+02:00', endsAt: '2027-01-01T00:00:00+02:00' };
 const LAST_SECOND = new Date('2026-12-31T23:59:59+02:00');
 const AFTER = new Date('2027-01-01T00:00:00+02:00');
 
@@ -28,10 +28,10 @@ describe('priceList: межі знижки', () => {
   });
 
   it('знижка вмикається рівно в startsAt, а до того ціна звичайна', () => {
-    const before = priceList(PRODUCTS.DROP02, new Date('2026-12-27T23:59:59+02:00'));
+    const before = priceList(PRODUCTS.DROP02, new Date('2026-12-26T23:59:59+02:00'));
     expect(before.TEE_M).toEqual({ regular: 2600, current: 2600, sale: null });
 
-    const start = priceList(PRODUCTS.DROP02, new Date('2026-12-28T00:00:00+02:00'));
+    const start = priceList(PRODUCTS.DROP02, new Date('2026-12-27T00:00:00+02:00'));
     expect(start.TEE_M.current).toBe(2500);
   });
 
@@ -70,7 +70,7 @@ describe('cartTotal', () => {
 // залежати від пояса машини.
 describe('дати знижки за Києвом', () => {
   it('підпис показує перший і останній день включно', () => {
-    expect(saleLabel(SALE)).toBe('знижка 28.12–31.12');
+    expect(saleLabel(SALE)).toBe('знижка 27.12–31.12');
   });
 
   it('останній день — доба перед endsAt, а не доба самого endsAt', () => {
