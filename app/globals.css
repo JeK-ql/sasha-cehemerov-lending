@@ -69,12 +69,12 @@ body {
 }
 
 /* ============================================================
-   /pedal — вигляд сайту до синьої теми
+   /pedal і /too-much-yarom — вигляд сайту до синьої теми
 
-   Глобальні шари спільні для всіх сторінок, тому все, що педаль мала від
-   них, зібране тут і вмикається, лише поки на екрані є її <main
-   data-page="pedal">: темні краї, світле полотно, тернії, колір скролбара.
-   Колір смуги браузера педаль задає сама (viewport у app/pedal/page.tsx).
+   Глобальні шари спільні для всіх сторінок, тому все, що ці дві мали від
+   них, зібране тут і вмикається, лише поки на екрані є їхній <main
+   data-page="…">: темні краї, світле полотно, тернії, колір скролбара.
+   Колір смуги браузера кожна задає сама (viewport у своєму page.tsx).
    ============================================================ */
 
 /* html полотно навмисно ТЕМНЕ: iOS у зоні rubber-band малює фон саме
@@ -82,18 +82,18 @@ body {
    смуги. Світлу поверхню контенту дає фіксований body::after нижче; body
    лишається прозорим, щоб не перекрити водяний знак (body::before,
    z-index:-1). */
-html:has([data-page='pedal']) {
+html:has([data-page]) {
   background: var(--ink);
   color: var(--ink);
   scrollbar-color: var(--ink) transparent;
 }
-html:has([data-page='pedal'])::-webkit-scrollbar-thumb { background: var(--ink); }
-html:has([data-page='pedal'])::-webkit-scrollbar-thumb:hover { background: var(--red); }
+html:has([data-page])::-webkit-scrollbar-thumb { background: var(--ink); }
+html:has([data-page])::-webkit-scrollbar-thumb:hover { background: var(--red); }
 
 /* Світле «полотно» контенту — фіксований шар під водяним знаком. Під час
    rubber-band цей шар зсувається разом зі сторінкою й відкриває темний html,
    тому по краях видно темне, а не біле. */
-html:has([data-page='pedal']) body::after {
+html:has([data-page]) body::after {
   content: '';
   position: fixed;
   inset: 0;
@@ -105,7 +105,7 @@ html:has([data-page='pedal']) body::after {
 /* Parallax thorns watermark — a fixed layer behind the transparent white
    sections. Phones fetch only bg-phone, desktops only bg-web (the browser
    never downloads a background-image whose media query does not match). */
-html:has([data-page='pedal']) body::before {
+html:has([data-page]) body::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -118,7 +118,7 @@ html:has([data-page='pedal']) body::before {
   opacity: 0.16;
 }
 @media (min-width: 768px) {
-  html:has([data-page='pedal']) body::before { background-image: url('/bg-web.webp'); }
+  html:has([data-page]) body::before { background-image: url('/bg-web.webp'); }
 }
 @keyframes bgDrift {
   from { transform: translateY(-2.5%) scale(1.08); }
@@ -128,7 +128,7 @@ html:has([data-page='pedal']) body::before {
    Falls back to a plain fixed layer where scroll timelines are unsupported. */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    html:has([data-page='pedal']) body::before {
+    html:has([data-page]) body::before {
       animation: bgDrift linear both;
       animation-timeline: scroll(root block);
     }
@@ -168,8 +168,10 @@ button { -webkit-tap-highlight-color: transparent; }
    не зникає, а лишається під ним і трохи відступає вглиб. Зворотний
    шлях дзеркальний: флаєр падає вниз, відкриваючи головну.
 
+   Так само відкривається /too-much-yarom із наліпки з вінком.
+
    Активується тільки лінками з transitionTypes 'pedal-open'/'pedal-close'
-   (стікер на головній і промо-лінк у футері педалі); browser back і решта
+   (наліпки на головній і промо-лінк у футері педалі); browser back і решта
    навігацій ідуть без анімації (default="none" у <ViewTransition>).
    ============================================================ */
 

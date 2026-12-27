@@ -4,7 +4,10 @@ import type { DropItem, Product } from '@/lib/products';
 import { totalQuantity } from '@/lib/checkoutSchema';
 import styles from './CheckoutModal.module.css';
 
-/** Вибір розмірів і кількості однієї речі дропу. Кошик і ліміт — спільні. */
+/**
+ * Вибір розмірів і кількості: однієї речі дропу (кошик і ліміт спільні) або
+ * всього товару, якщо на речі він не поділений.
+ */
 export function VariantPicker({
   product,
   item,
@@ -15,7 +18,7 @@ export function VariantPicker({
   onChange,
 }: {
   product: Product;
-  item: DropItem;
+  item?: DropItem;
   /** Увесь кошик, не лише ця річ: за ним рахується ліміт. */
   sizes: Record<string, number>;
   /** null — наявність ще не завантажена, усе вважається доступним. */
@@ -26,13 +29,20 @@ export function VariantPicker({
   onChange: (key: string, delta: 1 | -1) => void;
 }) {
   const canAdd = totalQuantity(sizes) < product.maxPerOrder;
-  const variants = product.variants.filter((v) => item.variantKeys.includes(v.key));
+  const variants = item
+    ? product.variants.filter((v) => item.variantKeys.includes(v.key))
+    : product.variants;
+  const title = item?.title ?? product.name;
   const chosen = variants.filter((v) => (sizes[v.key] ?? 0) > 0);
 
   return (
     <fieldset className={`${styles.block} ${styles.blockVariant}`}>
       <span className={`${styles.fieldLabel} ${styles.segLabel} mono`}>РОЗМІР</span>
-      <div className={styles.segRow} role="group" aria-label={`Розмір: ${item.title}`}>
+      <div
+        className={`${styles.segRow} ${item ? '' : styles.sizeGrid}`}
+        role="group"
+        aria-label={`Розмір: ${title}`}
+      >
         {variants.map((v) => {
           const soldOut = available?.[v.key] === false;
           const count = sizes[v.key] ?? 0;
@@ -58,7 +68,7 @@ export function VariantPicker({
       </div>
       {chosen.map((v) => {
         const count = sizes[v.key];
-        const name = `${item.title} ${v.label}`;
+        const name = `${title} ${v.label}`;
         return (
           <div
             key={v.key}

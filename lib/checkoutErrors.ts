@@ -61,8 +61,8 @@ export function checkoutErrorMessage(
   if (body.error === 'out-of-stock') {
     const { availability, missing } = body;
     if (!isFlags(availability)) return failed;
-    // Товар без поділу на речі (педаль): кількості там не міняють.
-    if (!product.items) return { text: SOLD_OUT_MSG, availability };
+    // Товар без вибору (педаль): кількості там не міняють.
+    if (!product.showVariantPicker) return { text: SOLD_OUT_MSG, availability };
     if (!Array.isArray(missing)) return failed;
     const known = variantKeys(product).filter((key) => missing.includes(key));
     return {

@@ -28,6 +28,19 @@
 - Shipping: Nova Poshta (1–3 days, Ukraine) or Ukrposhta (Ukraine and international)
 - Returns: 14 days
 
+## Product: too much яром too much долиною
+- Name: too much яром too much долиною
+- Type: Oversized t-shirt (unisex)
+- Price: 2600 UAH
+- SKU: DROP01-OVERSIZE
+- Availability: remaining stock of Drop 01 (2026); available sizes are on the page
+- Material: 100% cotton
+- Country of manufacture: Ukraine
+- Order: https://isusneisus.com/too-much-yarom
+- Payment: WayForPay (card)
+- Shipping: Nova Poshta (1–3 days, Ukraine) or Ukrposhta (Ukraine and international)
+- Returns: 14 days
+
 ## Product: Димна Суміш (fuzz pedal)
 - Name: Димна Суміш
 - Type: Guitar effects pedal — fuzz distortion / sustainer
@@ -55,5 +68,6 @@
 ## Pages
 - [Home](https://isusneisus.com/) — t-shirt and longsleeve product page
 - [Pedal](https://isusneisus.com/pedal) — fuzz pedal product page
+- [too much яром](https://isusneisus.com/too-much-yarom) — Drop 01 t-shirt product page
 - [Public offer](https://isusneisus.com/offer) — публічна оферта
 - [Returns policy](https://isusneisus.com/returns) — умови повернення

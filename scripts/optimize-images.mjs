@@ -83,6 +83,32 @@ const sticker = await sharp(p("source-assets/pedal/link-pedal.png"))
 total += sticker.size;
 console.log(`${"public/link-pedal.webp".padEnd(26)} ${sticker.width}w  ${(sticker.size / 1024).toFixed(0)} KB`);
 
+// Наліпка з вінком на другому екрані головної: коло, вирізане з малюнка, що
+// надрукований на футболці «too much яром». Контраст піднятий, бо на 52px
+// тонкі шипи інакше сіріють.
+const WREATH = 1290;
+const wreathArt = await sharp(p("source-assets/фото того що на футблоці спереду.jpg"))
+  .extract({ left: 60, top: 0, width: WREATH, height: WREATH })
+  .linear(1.3, -50)
+  .toColourspace("srgb")
+  .ensureAlpha()
+  .composite([
+    {
+      input: Buffer.from(
+        `<svg width="${WREATH}" height="${WREATH}"><circle cx="${WREATH / 2}" cy="${WREATH / 2}" r="${WREATH / 2}"/></svg>`,
+      ),
+      blend: "dest-in",
+    },
+  ])
+  .png()
+  .toBuffer();
+const wreath = await sharp(wreathArt)
+  .resize({ width: 260 })
+  .webp({ quality: 80 })
+  .toFile(p("public/link-yarom.webp"));
+total += wreath.size;
+console.log(`${"public/link-yarom.webp".padEnd(26)} ${wreath.width}w  ${(wreath.size / 1024).toFixed(0)} KB`);
+
 // JPEG-двійник фронтального фото: OpenGraph і JSON-LD читають деякі
 // скрапери, що не розуміють webp.
 const pedalOg = await sharp(p("source-assets/pedal/pedal-front.png"))

@@ -14,8 +14,8 @@ export async function POST(req: NextRequest) {
   // Сторінка визначається за номером замовлення: покупець педалі не має
   // опинитись на футболці.
   const product = validRef
-    ? getProduct(productIdFromRef(validRef) ?? '') ?? PRODUCTS.DROP01
-    : PRODUCTS.DROP01;
+    ? getProduct(productIdFromRef(validRef) ?? '') ?? PRODUCTS.DROP02
+    : PRODUCTS.DROP02;
   const ref = validRef ? `&ref=${validRef}` : '';
   const paid = status === 'Approved' ? '1' : '0';
   return NextResponse.redirect(`${SITE_URL}${product.path}?paid=${paid}${ref}`, 303);

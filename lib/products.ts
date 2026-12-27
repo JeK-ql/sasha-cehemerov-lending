@@ -34,7 +34,7 @@ export interface ProductSpec {
 
 /**
  * Кольорова тема чекаут-модалки і ThankYou-екрана. 'ink' — чорнильна тема
- * головної; 'acid' — кислотно-лаймова айдентика сторінки педалі; 'smoke' —
+ * сторінки «too much яром»; 'acid' — кислотно-лаймова айдентика сторінки педалі; 'smoke' —
  * синя тема дропу термохром. Живе в реєстрі, бо айдентика — властивість
  * товару, а не сторінки, що відкрила модалку.
  */
@@ -144,8 +144,8 @@ const LONG_PRICE = { price: 3200, sale: { price: 3000, ...DROP02_SALE_DATES } };
 export const PRODUCTS: Record<ProductId, Product> = {
   DROP01: {
     id: 'DROP01',
-    forSale: false,
-    path: '/',
+    forSale: true,
+    path: '/too-much-yarom',
     name: 'too much яром too much долиною',
     brandName: 'Sasha Chemerov × Димна Суміш',
     paymentName: 'Футболка - too much яром too much долиною',

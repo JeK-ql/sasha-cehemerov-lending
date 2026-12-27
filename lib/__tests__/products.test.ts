@@ -17,13 +17,12 @@ import stockVariants from '../../scripts/stock-variants.json';
 describe('реєстр товарів', () => {
   it('містить три одиниці продажу, шляхи унікальні серед тих, що в продажу', () => {
     expect(PRODUCT_IDS).toEqual(['DROP01', 'PEDAL01', 'DROP02']);
-    // DROP01 і DROP02 обидва живуть на головній, але продається лише один.
     const paths = PRODUCT_IDS.map((id) => PRODUCTS[id]).filter((p) => p.forSale).map((p) => p.path);
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it('стару футболку знято з продажу, педаль і новий дроп продаються', () => {
-    expect(PRODUCTS.DROP01.forSale).toBe(false);
+  it('стара футболка, педаль і новий дроп продаються', () => {
+    expect(PRODUCTS.DROP01.forSale).toBe(true);
     expect(PRODUCTS.PEDAL01.forSale).toBe(true);
     expect(PRODUCTS.DROP02.forSale).toBe(true);
   });
@@ -44,7 +43,7 @@ describe('реєстр товарів', () => {
     expect(variantKeys(p)).toEqual(['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'ВЕЛИКИЙ', 'МАШИНА']);
     expect(p.maxPerOrder).toBe(10);
     expect(p.showVariantPicker).toBe(true);
-    expect(p.path).toBe('/');
+    expect(p.path).toBe('/too-much-yarom');
   });
 
   it('педаль: один варіант, рівно 1 шт. на замовлення, пікер вимкнено', () => {

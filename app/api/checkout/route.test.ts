@@ -21,13 +21,6 @@ const DURING_SALE = new Date('2026-12-30T12:00:00+02:00');
 const LAST_SECOND = new Date('2026-12-31T23:59:59+02:00');
 const AFTER_SALE = new Date('2027-01-01T00:00:01+02:00');
 
-const ALL_DROP01_SOLD_OUT = {
-  МАЛЕНЬКИЙ: false,
-  СЕРЕДНІЙ: false,
-  ВЕЛИКИЙ: false,
-  МАШИНА: false,
-};
-
 let inventoryDocs: Record<string, unknown>[];
 let orderDocs: Record<string, unknown>[];
 
@@ -242,36 +235,37 @@ describe('POST /api/checkout — чогось не вистачає', () => {
   });
 });
 
-describe('POST /api/checkout — футболка DROP01 знята з продажу', () => {
-  const oldTab = form({
-    productId: 'DROP01',
-    sizes: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 2, ВЕЛИКИЙ: 1, МАШИНА: 0 },
-  });
-
-  it('409 out-of-stock з усіма розмірами false, без звернення до складу', async () => {
-    const res = await checkout(oldTab);
-
-    expect(res.status).toBe(409);
-    expect(res.body).toEqual({
-      error: 'out-of-stock',
-      availability: ALL_DROP01_SOLD_OUT,
-      missing: ['СЕРЕДНІЙ', 'ВЕЛИКИЙ'],
+describe('POST /api/checkout — футболка DROP01 «too much яром»', () => {
+  const tee = (sizes: Record<string, number>) =>
+    form({
+      productId: 'DROP01',
+      sizes: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, ВЕЛИКИЙ: 0, МАШИНА: 0, ...sizes },
     });
-    expect(getDb).not.toHaveBeenCalled();
-    expect(sendToTelegram).not.toHaveBeenCalled();
+  const teeStock = () =>
+    (inventoryDocs.find((d) => d._id === 'DROP01') as { stock: Record<string, number> }).stock;
+
+  beforeEach(() => {
+    inventoryDocs.push({
+      _id: 'DROP01',
+      stock: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, ВЕЛИКИЙ: 0, МАШИНА: 2 },
+    });
   });
 
-  it('вкладка без productId — те саме', async () => {
-    const res = await checkout({ ...oldTab, productId: undefined });
+  it('продається за 2600 і списує залишок', async () => {
+    const res = await checkout({ ...tee({ МАШИНА: 2 }), expectedAmount: 5200 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.amount).toBe(5200);
+    expect(res.body.productName).toEqual(['Футболка - too much яром too much долиною (МАШИНА)']);
+    expect(teeStock().МАШИНА).toBe(0);
+  });
+
+  it('понад залишок — 409 з назвою розміру, склад не міняється', async () => {
+    const res = await checkout(tee({ МАШИНА: 3 }));
 
     expect(res.status).toBe(409);
-    expect(res.body.availability).toEqual(ALL_DROP01_SOLD_OUT);
-    expect(getDb).not.toHaveBeenCalled();
-  });
-
-  it('продаж перевіряється раніше за суму', async () => {
-    const res = await checkout({ ...oldTab, expectedAmount: 1 });
-
-    expect(res.body.error).toBe('out-of-stock');
+    expect(res.body.missing).toEqual(['МАШИНА']);
+    expect(teeStock().МАШИНА).toBe(2);
+    expect(orderDocs).toHaveLength(0);
   });
 });

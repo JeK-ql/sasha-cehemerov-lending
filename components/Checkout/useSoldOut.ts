@@ -11,7 +11,7 @@ import { useCheckout } from './CheckoutProvider';
  * однаково перевірить наявність реальним резервом.
  *
  * Логіка живе окремо від кнопки, бо кнопок дві й виглядають вони по-різному
- * (BuyOverlay на головній, PedalBuy на /pedal), а правило наявності одне.
+ * (YaromBuy на /too-much-yarom, PedalBuy на /pedal), а правило наявності одне.
  */
 export function useSoldOut(product: Product): boolean {
   const { available } = useCheckout();

@@ -11,13 +11,6 @@ const stock = async (query: string) => {
   return { status: res.status, body: await res.json() };
 };
 
-const ALL_DROP01_SOLD_OUT = {
-  МАЛЕНЬКИЙ: false,
-  СЕРЕДНІЙ: false,
-  ВЕЛИКИЙ: false,
-  МАШИНА: false,
-};
-
 describe('GET /api/stock', () => {
   beforeEach(() => {
     vi.mocked(getDb).mockReset().mockRejectedValue(new Error('db down'));
@@ -28,13 +21,28 @@ describe('GET /api/stock', () => {
   });
 
   it.each(['?product=DROP01', ''])(
-    'знятий з продажу DROP01 (%j) — усе false навіть без бази',
+    'DROP01 (%j) — залишок із бази, розмір поза реєстром не показується',
     async (query) => {
+      vi.mocked(getDb).mockResolvedValue(
+        fakeDb(
+          [
+            {
+              _id: 'DROP01',
+              stock: { МАЛЕНЬКИЙ: 0, СЕРЕДНІЙ: 0, 'СЕРЕДНІЙ ЛОНГ': 2, ВЕЛИКИЙ: 0, МАШИНА: 2 },
+            },
+          ],
+          [],
+        ),
+      );
       const res = await stock(query);
 
       expect(res.status).toBe(200);
-      expect(res.body).toEqual(ALL_DROP01_SOLD_OUT);
-      expect(getDb).not.toHaveBeenCalled();
+      expect(res.body).toEqual({
+        МАЛЕНЬКИЙ: false,
+        СЕРЕДНІЙ: false,
+        ВЕЛИКИЙ: false,
+        МАШИНА: true,
+      });
     },
   );
 

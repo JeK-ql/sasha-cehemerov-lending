@@ -3,7 +3,7 @@ import { checkoutErrorMessage } from '../checkoutErrors';
 import { PRODUCTS } from '../products';
 import { OUT_OF_STOCK_409, PRICE_CHANGED_409 } from './helpers/checkoutResponses';
 
-const { DROP02, PEDAL01 } = PRODUCTS;
+const { DROP01, DROP02, PEDAL01 } = PRODUCTS;
 const FAILED = { text: 'Не вдалося почати оплату. Спробуйте ще раз.' };
 
 describe('checkoutErrorMessage: ціна змінилася', () => {
@@ -57,6 +57,16 @@ describe('checkoutErrorMessage: не вистачає на складі', () => 
       text: 'Речі щойно розібрали. Перевірте кошик і спробуйте ще раз.',
       availability: OUT_OF_STOCK_409.availability,
       missing: [],
+    });
+  });
+
+  it('футболка «too much яром»: називає розмір, якого не вистачило', () => {
+    const availability = { МАЛЕНЬКИЙ: false, СЕРЕДНІЙ: false, ВЕЛИКИЙ: false, МАШИНА: true };
+    const body = { error: 'out-of-stock', availability, missing: ['МАШИНА'] };
+    expect(checkoutErrorMessage(DROP01, body, 7800)).toEqual({
+      text: 'МАШИНА: такої кількості вже немає. Зменште кількість або приберіть річ. Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин',
+      availability,
+      missing: ['МАШИНА'],
     });
   });
 

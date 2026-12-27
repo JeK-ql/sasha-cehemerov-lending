@@ -71,7 +71,7 @@ function stillTrue(
   available: Record<string, boolean> | null,
 ): Notice | null {
   // Педаль, як і раніше, тримає повідомлення до наступної відповіді.
-  if (!product.items) return notice;
+  if (!product.showVariantPicker) return notice;
   if (notice.missing?.length) {
     // Річ блокує оплату, доки покупець не змінив її кількість. Якщо її не було
     // зовсім, а тепер є — склад повернувся, і повідомлення вже неправда.
@@ -232,11 +232,11 @@ export function CheckoutForm({ product }: { product: Product }) {
   }
   const blocked = Boolean(notice?.missing?.length);
   // Вікно педалі не міняється: «розібрали» лишається на старому місці, вгорі.
-  const soldOutOnTop = !product.items && Boolean(notice?.availability);
+  const soldOutOnTop = !product.showVariantPicker && Boolean(notice?.availability);
 
   // Обране, але вже розпродане: сума на кнопці поменшала, а пояснення біля
   // самого розміру далеко вгорі. Названого в повідомленні 409 двічі не кажемо.
-  const leftOut = product.items
+  const leftOut = product.showVariantPicker
     ? variantKeys(product).filter(
         (key) =>
           shown.sizes[key] > 0 && shown.payable[key] === 0 && !notice?.missing?.includes(key),
@@ -252,7 +252,7 @@ export function CheckoutForm({ product }: { product: Product }) {
     if (!valid) {
       setSubmitAttempted(true);
       // Підказка про розмір стоїть далеко вгорі від кнопки: ведемо до неї.
-      if (errors.sizes && items) {
+      if (errors.sizes && product.showVariantPicker) {
         e.currentTarget.querySelector('[role="group"]')?.scrollIntoView({ block: 'center' });
       }
       return;
@@ -345,7 +345,19 @@ export function CheckoutForm({ product }: { product: Product }) {
           </div>
         ))
       ) : (
-        <ProductSummary product={product} sizes={shown.payable} />
+        <>
+          <ProductSummary product={product} sizes={shown.payable} />
+          {product.showVariantPicker && (
+            <VariantPicker
+              product={product}
+              sizes={shown.sizes}
+              available={available}
+              missing={notice?.missing ?? []}
+              error={visibleError('sizes')}
+              onChange={changeSize}
+            />
+          )}
+        </>
       )}
       {soldOutOnTop && (
         <span className={`${styles.fieldError} mono`} role="alert">
@@ -456,7 +468,8 @@ export function CheckoutForm({ product }: { product: Product }) {
         >
           {submitting ? 'ЗАЧЕКАЙТЕ…' : !widgetReady ? 'ГОТУЄМО ОПЛАТУ…' : (
             <span ref={priceRef} className={styles.payAmount}>
-              {product.items ? `${shown.total} грн (×${shown.count})` : `${shown.total} ₴`}
+              {shown.total} {product.items ? 'грн' : '₴'}
+              {product.showVariantPicker && ` (×${shown.count})`}
             </span>
           )}
         </button>

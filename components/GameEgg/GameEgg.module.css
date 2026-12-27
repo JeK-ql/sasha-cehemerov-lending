@@ -1,0 +1,98 @@
+/* Над відео й наліпками, під снігом (5) і вікном замовлення (60). Обрізає яйце
+   по краю екрана; дотики повз яйце проходять крізь. */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.egg {
+  --w: 68px;
+  position: absolute;
+  top: 46%;
+  left: 0;
+  width: var(--w);
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  /* Коло на 20 с: ліворуч, пауза, праворуч вище, пауза. */
+  animation: peek 20s 2s infinite both;
+}
+/* Щоб встигнути натиснути: під курсором чи фокусом яйце завмирає. */
+.egg:hover,
+.egg:focus-visible {
+  animation-play-state: paused;
+}
+.egg:focus-visible {
+  outline: 2px solid var(--page-text);
+  box-shadow: 0 0 0 5px var(--page-bg);
+  border-radius: 50%;
+}
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+  animation: wobble 1.6s ease-in-out infinite;
+}
+@media (min-width: 768px) {
+  .egg { --w: 96px; }
+}
+
+@keyframes peek {
+  0% {
+    visibility: hidden;
+    top: 46%;
+    left: 0;
+    transform: translateX(-120%) rotate(-40deg);
+    animation-timing-function: var(--ease-out);
+  }
+  0.1% { visibility: visible; }
+  5%, 28% {
+    visibility: visible;
+    top: 46%;
+    left: 0;
+    transform: translateX(-14%) rotate(14deg);
+    animation-timing-function: ease-in;
+  }
+  32% {
+    visibility: hidden;
+    top: 46%;
+    left: 0;
+    transform: translateX(-120%) rotate(-40deg);
+    animation-timing-function: step-end;
+  }
+  50% {
+    visibility: hidden;
+    top: 24%;
+    left: 100%;
+    transform: translateX(20%) rotate(40deg);
+    animation-timing-function: var(--ease-out);
+  }
+  55%, 78% {
+    visibility: visible;
+    top: 24%;
+    left: 100%;
+    transform: translateX(-86%) rotate(-14deg);
+    animation-timing-function: ease-in;
+  }
+  82%, 100% {
+    visibility: hidden;
+    top: 24%;
+    left: 100%;
+    transform: translateX(20%) rotate(40deg);
+  }
+}
+@keyframes wobble {
+  0%, 100% { transform: rotate(-4deg); }
+  50%      { transform: rotate(4deg); }
+}
+
+/* Без руху: просто визирає збоку. */
+@media (prefers-reduced-motion: reduce) {
+  .egg {
+    animation: none;
+    transform: translateX(-14%) rotate(14deg);
+  }
+  .image { animation: none; }
+}
