@@ -23,12 +23,14 @@ import {
 } from '@/lib/cart';
 import { emptySizes, totalQuantity } from '@/lib/checkoutSchema';
 import { cartTotal, samePrices, type PriceList } from '@/lib/pricing';
-import type { Product } from '@/lib/products';
+import type { DropItem, Product } from '@/lib/products';
 import { CheckoutModal } from './CheckoutModal';
 
 interface CheckoutContextValue {
   isOpen: boolean;
-  open: () => void;
+  /** first — річ, з блока якої відкривають вікно: вона стоїть там першою. */
+  open: (first?: DropItem['key']) => void;
+  first?: DropItem['key'];
   close: () => void;
   product: Product;
   prices: PriceList;
@@ -75,6 +77,7 @@ export function CheckoutProvider({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [openCount, setOpenCount] = useState(0);
+  const [first, setFirst] = useState<DropItem['key']>();
   const [prices, setPrices] = useState(serverPrices);
   // Провайдер переживає router.replace. Інші ціни з сервера беремо, а
   // виставлені через setPrices не чіпаємо, поки сервер шле те саме.
@@ -113,7 +116,8 @@ export function CheckoutProvider({
       .catch(() => {});
   }, [product.id, claimStock]);
 
-  const open = useCallback(() => {
+  const open = useCallback((item?: DropItem['key']) => {
+    setFirst(item);
     setIsOpen(true);
     setOpenCount((n) => n + 1);
     refreshStock();
@@ -217,6 +221,7 @@ export function CheckoutProvider({
       value={{
         isOpen,
         open,
+        first,
         close,
         product,
         prices,

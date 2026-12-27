@@ -1,38 +1,39 @@
 'use client';
 
-import type { Product } from '@/lib/products';
+import type { DropItem, Product } from '@/lib/products';
 import { totalQuantity } from '@/lib/checkoutSchema';
 import styles from './CheckoutModal.module.css';
 
-/**
- * Вибір варіанта й кількості. Рендериться лише для товарів із
- * showVariantPicker: у одноваріантного товару вибирати нічого.
- */
+/** Вибір розмірів і кількості однієї речі дропу. Кошик і ліміт — спільні. */
 export function VariantPicker({
   product,
+  item,
   sizes,
   available,
-  stockMsg,
+  missing,
   error,
   onChange,
 }: {
   product: Product;
+  item: DropItem;
+  /** Увесь кошик, не лише ця річ: за ним рахується ліміт. */
   sizes: Record<string, number>;
   /** null — наявність ще не завантажена, усе вважається доступним. */
   available: Record<string, boolean> | null;
-  stockMsg: string | null;
+  /** Варіанти, яких не вистачило на складі під час оплати. */
+  missing: string[];
   error?: string;
   onChange: (key: string, delta: 1 | -1) => void;
 }) {
-  const total = totalQuantity(sizes);
-  const canAdd = total < product.maxPerOrder;
-  const chosen = product.variants.filter((v) => (sizes[v.key] ?? 0) > 0);
+  const canAdd = totalQuantity(sizes) < product.maxPerOrder;
+  const variants = product.variants.filter((v) => item.variantKeys.includes(v.key));
+  const chosen = variants.filter((v) => (sizes[v.key] ?? 0) > 0);
 
   return (
     <fieldset className={`${styles.block} ${styles.blockVariant}`}>
       <span className={`${styles.fieldLabel} ${styles.segLabel} mono`}>РОЗМІР</span>
-      <div className={`${styles.segRow} ${styles.sizeGrid}`} role="group" aria-label="Розмір">
-        {product.variants.map((v) => {
+      <div className={styles.segRow} role="group" aria-label={`Розмір: ${item.title}`}>
+        {variants.map((v) => {
           const soldOut = available?.[v.key] === false;
           const count = sizes[v.key] ?? 0;
           return (
@@ -55,37 +56,65 @@ export function VariantPicker({
           );
         })}
       </div>
-      {stockMsg && <span className={`${styles.fieldError} mono`}>{stockMsg}</span>}
-      {chosen.map((v) => (
-        <div key={v.key}>
-          <div className={styles.sizeQtyRow}>
-            <span className={`${styles.sizeQtyLabel} mono`}>{v.label}</span>
-            <button
-              type="button"
-              className={`${styles.qtyBtn} ${styles.qtyBtnSmall}`}
-              onClick={() => onChange(v.key, -1)}
-              aria-label={`Менше: ${v.label}`}
-            >
-              −
-            </button>
-            <span className={`${styles.sizeQtyCount} mono`}>{sizes[v.key]}</span>
-            <button
-              type="button"
-              className={`${styles.qtyBtn} ${styles.qtyBtnSmall}`}
-              aria-disabled={!canAdd}
-              onClick={() => onChange(v.key, 1)}
-              aria-label={`Більше: ${v.label}`}
-            >
-              +
-            </button>
+      {chosen.map((v) => {
+        const count = sizes[v.key];
+        const name = `${item.title} ${v.label}`;
+        return (
+          <div
+            key={v.key}
+            className={styles.chosenSize}
+            data-missing={missing.includes(v.key) ? 'true' : undefined}
+          >
+            {available?.[v.key] === false ? (
+              // Розпродане лишається в кошику, але не в сумі: мовчки прибрана
+              // річ могла б бути останньою, яку тримає власний резерв покупця.
+              <>
+                <div className={styles.sizeQtyRow}>
+                  <span className={`${styles.sizeQtyLabel} mono`}>
+                    {v.label} ×{count}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.removeBtn}
+                    aria-label={`Прибрати: ${name}`}
+                    onClick={() => {
+                      for (let i = 0; i < count; i++) onChange(v.key, -1);
+                    }}
+                  >
+                    Прибрати
+                  </button>
+                </div>
+                <p className={styles.unavailableNote}>
+                  Зараз немає в наявності. Якщо ви щойно скасували оплату, річ звільниться
+                  протягом 10 хвилин
+                </p>
+              </>
+            ) : (
+              <div className={styles.sizeQtyRow}>
+                <span className={`${styles.sizeQtyLabel} mono`}>{v.label}</span>
+                <button
+                  type="button"
+                  className={`${styles.qtyBtn} ${styles.qtyBtnSmall}`}
+                  onClick={() => onChange(v.key, -1)}
+                  aria-label={`Менше: ${name}`}
+                >
+                  −
+                </button>
+                <span className={`${styles.sizeQtyCount} mono`}>{count}</span>
+                <button
+                  type="button"
+                  className={`${styles.qtyBtn} ${styles.qtyBtnSmall}`}
+                  aria-disabled={!canAdd}
+                  onClick={() => onChange(v.key, 1)}
+                  aria-label={`Більше: ${name}`}
+                >
+                  +
+                </button>
+              </div>
+            )}
           </div>
-          {v.widthCm && v.lengthCm && (
-            <span className={`${styles.fieldHint} mono`}>
-              ШИРИНА {v.widthCm} СМ · ДОВЖИНА {v.lengthCm} СМ
-            </span>
-          )}
-        </div>
-      ))}
+        );
+      })}
       {error && <span className={`${styles.fieldError} mono`}>{error}</span>}
     </fieldset>
   );

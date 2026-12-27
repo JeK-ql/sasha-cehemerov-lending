@@ -1,5 +1,6 @@
-// Кошик у справжньому браузері: збереження, ліміт, недоступна річ, оплата й
-// повернення, повторні запити наявності, нові ціни, дві вкладки, педаль.
+// Кошик у справжньому браузері: обидві речі у вікні замовлення, ліміт,
+// недоступний розмір, відповіді 409, оплата й повернення, повторні запити наявності, нові
+// ціни, дві вкладки, педаль, прохід «форма → сервер».
 //
 // Запуск (потрібні Chrome і глобальний playwright, близько хвилини):
 //   node openspec/changes/add-thermo-drop/checks/cart.mjs            усі групи
@@ -8,7 +9,8 @@
 //
 // Скрипт щоразу сам збирає проєкт і піднімає next start. База, Telegram і ключ
 // оплати підмінені (перекривають .env), відповіді API й платіжний віджет
-// фальшиві, зовнішні хости заблоковані.
+// фальшиві, зовнішні хости заблоковані. Лише група server пускає /api/checkout
+// до справжнього маршруту з недосяжною базою.
 //
 // Елементи вікна замовлення шукаються за роллю й назвою в кількох помічниках
 // нижче: коли вікно зміниться, міняти треба тільки їх.
@@ -26,6 +28,9 @@ const SAFE_ENV = {
   TELEGRAM_BOT_TOKEN: 'test',
   TELEGRAM_CHAT_ID: 'test',
   WAYFORPAY_SECRET_KEY: 'test',
+  // Без них справжній маршрут у групі server не дійшов би до бази.
+  WAYFORPAY_MERCHANT_ACCOUNT: 'test',
+  WAYFORPAY_MERCHANT_DOMAIN: 'test',
 };
 
 const nextBin = path.join(root, 'node_modules/next/dist/bin/next');
@@ -120,7 +125,7 @@ const checker = (group) => (name, got, want) => {
 };
 
 /** Чистий контекст із фальшивими API та віджетом. */
-async function open({ stock = {}, status = 'paid' } = {}) {
+async function open({ stock = {}, status = 'paid', realCheckout = false } = {}) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     serviceWorkers: 'block',
@@ -140,6 +145,8 @@ async function open({ stock = {}, status = 'paid' } = {}) {
     holdNav: false,
     newPrice: null,
     rewritten: 0,
+    /** Для realCheckout: чим підмінити тіло перед відправкою на сервер. */
+    tamper: null,
   };
   await context.route('**/*', async (route) => {
     const request = route.request();
@@ -158,6 +165,11 @@ async function open({ stock = {}, status = 'paid' } = {}) {
     if (url.pathname === '/api/novaposhta') return route.fulfill({ json: { items: [] } });
     if (url.pathname === '/api/checkout') {
       state.posts.push(request.postDataJSON());
+      if (realCheckout) {
+        return route.continue(
+          state.tamper ? { postData: JSON.stringify(state.tamper(request.postDataJSON())) } : {},
+        );
+      }
       return route.fulfill(state.checkout ?? { json: { orderReference: 'DROP02-1798000000000abcd' } });
     }
     if (state.holdNav && request.isNavigationRequest()) return route.abort('aborted');
@@ -257,15 +269,68 @@ async function closeWindow(page) {
 const payButton = (page) => dialog(page).locator('button[type=submit]');
 const payText = async (page) => (await payButton(page).innerText()).replace(/\s+/g, ' ');
 
-/** Комірки йдуть парами з однаковими назвами: спершу футболка, потім лонгслів. */
-function sizeButton(page, key) {
-  const [item, size] = key.split('_');
-  return dialog(page)
-    .getByRole('group', { name: 'Розмір' })
-    .getByRole('button', { name: new RegExp(`^${size}`) })
-    .nth(item === 'TEE' ? 0 : 1);
+/** Ярлик на кнопці великими літерами: innerText враховує text-transform. */
+const sum = (total, count) => `${total} ГРН (×${count})`;
+const TEE_NAME = 'Футболка «Димна Суміш 2017»';
+const LONG_NAME = 'Лонгслів «ОБожеМій»';
+const itemName = (key) => (key.startsWith('TEE') ? TEE_NAME : LONG_NAME);
+const title = (key) => `${itemName(key)} ${key.split('_')[1]}`;
+const inWindow = (page, name) => dialog(page).getByRole('button', { name, exact: true });
+const plus = (page, key) => inWindow(page, `Більше: ${title(key)}`);
+const minus = (page, key) => inWindow(page, `Менше: ${title(key)}`);
+const add = (page, key) => plus(page, key).click();
+/** Комірка розміру серед кнопок своєї речі. */
+const sizeButton = (page, key) =>
+  dialog(page)
+    .getByRole('group', { name: `Розмір: ${itemName(key)}` })
+    .getByRole('button', { name: new RegExp(`^${key.split('_')[1]}`) });
+/** Обрані розміри: по рядку на кожен, хоч із «−», хоч із «Прибрати». */
+const rows = (page) => dialog(page).getByRole('button', { name: /^(Менше|Прибрати):/ });
+/** У якому порядку речі стоять у вікні. */
+const order = (page) =>
+  dialog(page)
+    .getByRole('group', { name: /^Розмір:/ })
+    .evaluateAll((all) => all.map((el) => el.getAttribute('aria-label').replace('Розмір: ', '')));
+const alerts = (page) => dialog(page).getByRole('alert').allInnerTexts();
+const blocked = (page) => payButton(page).getAttribute('aria-disabled');
+const shortage = (key) =>
+  `${title(key)}: такої кількості вже немає. Зменште кількість або приберіть річ`;
+const PAY_FAILED = 'Не вдалося почати оплату. Спробуйте ще раз.';
+
+/** Чи елемент цілком на екрані телефона (390×844). */
+async function onScreen(locator) {
+  // Вікно виїжджає навіть із reduced motion: спершу чекаємо кінця анімацій.
+  await locator.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
+  const box = await locator.boundingBox();
+  return !!box && box.y >= 0 && box.y + box.height <= 844;
 }
-const add = (page, key) => sizeButton(page, key).click();
+const bothOnScreen = async (page) => [
+  await onScreen(dialog(page).getByRole('alert')),
+  await onScreen(payButton(page)),
+];
+
+/**
+ * Відкриває вікно з блока речі. Кнопок із ключем на головній ще немає, тому
+ * open() провайдера дістається через внутрішнє дерево React; щойно кнопки
+ * зʼявляться, тиснути треба їх.
+ */
+async function openFrom(page, item) {
+  await page.evaluate((key) => {
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Забрати');
+    let fiber = button[Object.keys(button).find((n) => n.startsWith('__reactFiber'))];
+    while (fiber && !fiber.memoizedProps?.value?.open) fiber = fiber.return;
+    fiber.memoizedProps.value.open(key);
+  }, item);
+  await dialog(page).waitFor();
+  await page.waitForLoadState('networkidle');
+}
 
 async function submit(page, state) {
   const n = state.posts.length;
@@ -306,32 +371,62 @@ const groups = {
     ok('запит наявності під час завантаження', state.stockHits, 1);
     await openWindow(page);
     ok('і ще один під час відкриття вікна', state.stockHits, 2);
-    ok('кількості зі старої чернетки не читаються', await payText(page), '0 ₴ (×0)');
+    ok('обидві речі, футболка перша', await order(page), [TEE_NAME, LONG_NAME]);
+    ok('розміри футболки видно без скролу', await onScreen(sizeButton(page, 'TEE_XL')), true);
+    ok('нічого не вибрано', [await rows(page).count(), await payText(page)], [0, sum(0, 0)]);
+    ok('кількості зі старої чернетки не читаються', await store(page, CART), EMPTY);
+    ok('оплата недоступна', await blocked(page), 'true');
     ok('контакти зі старої чернетки лишаються', await page.getByLabel(NAME_FIELD).inputValue(), CONTACTS.fullName);
+    const prices = await dialog(page).innerText();
+    ok(
+      'ціни речей',
+      [/2600 грн/.test(prices), /3200 грн/.test(prices), /2500 грн/.test(prices), /3000 грн/.test(prices), /знижка 28\.12–31\.12/.test(prices)],
+      [true, true, ON_SALE, ON_SALE, ON_SALE],
+    );
+    ok('без технічних ключів', /TEE_|LONG_/.test(prices), false);
+
+    await sizeButton(page, 'TEE_M').click();
     await add(page, 'TEE_M');
-    await add(page, 'TEE_M');
-    await add(page, 'LONG_L');
-    ok('сума', await payText(page), `${2 * TEE + LONG} ₴ (×3)`);
+    await sizeButton(page, 'LONG_L').click();
+    ok('змішаний кошик: два рядки', await rows(page).count(), 2);
+    ok('сума', await payText(page), sum(2 * TEE + LONG, 3));
     ok('чернетка без кількостей', 'sizes' in (await store(page, DRAFT)), false);
     await page.reload({ waitUntil: 'networkidle' });
     await openWindow(page);
-    ok('кошик після перезавантаження', await payText(page), `${2 * TEE + LONG} ₴ (×3)`);
+    ok('кошик після перезавантаження', await payText(page), sum(2 * TEE + LONG, 3));
+    await minus(page, 'LONG_L').click();
+    ok('нуль прибирає розмір', await rows(page).count(), 1);
+    await minus(page, 'TEE_M').click();
+    await minus(page, 'TEE_M').click();
+    ok('порожній кошик: оплата недоступна', [await payText(page), await blocked(page)], [sum(0, 0), 'true']);
+    await payButton(page).click({ force: true });
+    ok('і одна підказка про розмір', await dialog(page).getByText('Оберіть розмір').count(), 1);
+
+    await closeWindow(page);
+    await openFrom(page, 'long');
+    ok('з лонгсліва — він перший', await order(page), [LONG_NAME, TEE_NAME]);
+    ok('і його розміри видно без скролу', await onScreen(sizeButton(page, 'LONG_XL')), true);
+    ok('і теж нічого не вибрано', await rows(page).count(), 0);
+    await closeWindow(page);
+    await openWindow(page);
+    ok('без речі — знову футболка перша', await order(page), [TEE_NAME, LONG_NAME]);
     ok('помилки', state.errors, []);
     await context.close();
   },
 
   async limit(ok) {
     const { context, page, state } = await open();
-    await seed(page, { [CART]: { TEE_M: 5, LONG_XL: 4, TEE_L: 1.5, NOPE: 3 } });
+    await seed(page, { [CART]: { TEE_M: 5, TEE_L: 1, LONG_XL: 3, LONG_M: 1.5, NOPE: 3 } });
     await go(page);
     await openWindow(page);
     // Шість натискань в одній задачі браузера: без перемальовування між ними.
-    await sizeButton(page, 'TEE_L').evaluate((button) => {
+    await plus(page, 'TEE_L').evaluate((button) => {
       for (let i = 0; i < 6; i++) button.click();
     });
-    ok('швидкі натискання стають на 10', await store(page, CART), cartWith({ TEE_M: 5, TEE_L: 1, LONG_XL: 4 }));
-    await add(page, 'LONG_M');
-    ok('11-та річ не додається', await store(page, CART), cartWith({ TEE_M: 5, TEE_L: 1, LONG_XL: 4 }));
+    const full = cartWith({ TEE_M: 5, TEE_L: 2, LONG_XL: 3 });
+    ok('швидкі натискання стають на 10', await store(page, CART), full);
+    await plus(page, 'TEE_M').evaluate((button) => button.click());
+    ok('11-та річ не додається', await store(page, CART), full);
     await seed(page, { [CART]: { TEE_M: 8, LONG_XL: 4 } });
     await go(page);
     ok('12 збережених обрізаються до 10', await store(page, CART), cartWith({ TEE_M: 8, LONG_XL: 2 }));
@@ -347,27 +442,134 @@ const groups = {
     await seed(page, { [CART]: cartWith({ TEE_M: 1, LONG_L: 2 }), [DRAFT]: CONTACTS });
     await go(page);
     await openWindow(page);
-    ok('розпродане поза сумою', await payText(page), `${TEE} ₴ (×1)`);
+    ok('розпродане поза сумою', await payText(page), sum(TEE, 1));
     ok('але в кошику', await store(page, CART), cartWith({ TEE_M: 1, LONG_L: 2 }));
-    await dialog(page).getByRole('button', { name: 'Більше: L' }).click();
-    ok('і не росте', await store(page, CART), cartWith({ TEE_M: 1, LONG_L: 2 }));
+    ok(
+      'рядок пояснює чому',
+      await dialog(page)
+        .getByText('Зараз немає в наявності. Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин')
+        .count(),
+      1,
+    );
+    ok('і без «+»', await plus(page, 'LONG_L').count(), 0);
+    ok('комірка розміру неактивна', await sizeButton(page, 'LONG_L').isDisabled(), true);
     const post = await submit(page, state);
     ok('у замовленні його немає', post.sizes, cartWith({ TEE_M: 1 }));
-    ok('expectedAmount не надсилається', 'expectedAmount' in post, false);
+    ok('expectedAmount — сума з кнопки', post.expectedAmount, TEE);
     state.stock = { LONG_L: true };
     await closeWindow(page);
     await openWindow(page);
-    ok('повернулося в наявність — знову рахується', await payText(page), `${TEE + 2 * LONG} ₴ (×3)`);
+    ok('повернулося в наявність — знову рахується', await payText(page), sum(TEE + 2 * LONG, 3));
     await page.evaluate(() => delete window.__pay);
     ok('і йде в замовлення', (await submit(page, state)).sizes, cartWith({ TEE_M: 1, LONG_L: 2 }));
+    state.stock = { LONG_L: false };
+    await closeWindow(page);
+    await openWindow(page);
+    await inWindow(page, `Прибрати: ${title('LONG_L')}`).click();
+    ok('«Прибрати» прибирає розмір цілком', await store(page, CART), cartWith({ TEE_M: 1 }));
+
+    // Останню футболку щойно забрали, а потім вона повернулась.
     state.checkout = {
       status: 409,
       json: { error: 'out-of-stock', availability: { TEE_M: false }, missing: ['TEE_M'] },
     };
     await payButton(page).click();
-    await page.getByText('щойно розібрали').waitFor();
-    ok('409: розпродане випало із суми', await payText(page), `${2 * LONG} ₴ (×2)`);
-    ok('409: кошик цілий', await store(page, CART), cartWith({ TEE_M: 1, LONG_L: 2 }));
+    ok('409: назва й розмір', await until(() => alerts(page), [shortage('TEE_M')]), [shortage('TEE_M')]);
+    ok('409: сума без неї', await payText(page), sum(0, 0));
+    ok('409: кошик цілий', await store(page, CART), cartWith({ TEE_M: 1 }));
+    state.stock = {};
+    await setVisibility(page, 'hidden');
+    await setVisibility(page, 'visible');
+    ok('склад повернувся — повідомлення зникло', await until(() => alerts(page), []), []);
+    ok('і можна платити', [await payText(page), await blocked(page)], [sum(TEE, 1), 'false']);
+    ok('помилки', state.errors, []);
+    await context.close();
+  },
+
+  /** Обидві відповіді 409, порожній missing і незнайоме тіло. */
+  async conflicts(ok) {
+    const { context, page, state } = await open();
+    await seed(page, { [CART]: cartWith({ TEE_M: 1, LONG_L: 1 }), [DRAFT]: CONTACTS });
+    await go(page);
+    await openWindow(page);
+    const answer = (json) => (state.checkout = { status: 409, json });
+    const press = () => payButton(page).click();
+    const says = async (name, text) => ok(name, await until(() => alerts(page), [text]), [text]);
+    const price = (value) => ({ regular: value, current: value, sale: null });
+    const next = TEE + LONG + 200;
+
+    answer({
+      error: 'price-changed',
+      amount: next,
+      prices: Object.fromEntries(
+        Object.keys(EMPTY).map((k) => [k, price((k.startsWith('TEE') ? TEE : LONG) + 100)]),
+      ),
+    });
+    await press();
+    await says('нова ціна: пояснення', `Знижка завершилася. Нова сума: ${next} грн`);
+    ok('нова сума на кнопці', await payText(page), sum(next, 2));
+    ok('оплата не почалась', await page.evaluate(() => !!window.__pay), false);
+    ok('повідомлення й кнопка на екрані', await bothOnScreen(page), [true, true]);
+    state.checkout = null;
+    ok('друге натискання надсилає нову суму', (await submit(page, state)).expectedAmount, next);
+    ok('і повідомлення зникло', await alerts(page), []);
+
+    answer({
+      error: 'out-of-stock',
+      availability: Object.fromEntries(Object.keys(EMPTY).map((k) => [k, true])),
+      missing: ['LONG_L'],
+    });
+    await press();
+    await says('бракує: назва й розмір', shortage('LONG_L'));
+    ok('повідомлення й кнопка на екрані ', await bothOnScreen(page), [true, true]);
+    const marked = dialog(page).locator('[data-missing]');
+    ok(
+      'позначено саме цей розмір',
+      [await marked.count(), await marked.getByRole('button', { name: `Менше: ${title('LONG_L')}` }).count()],
+      [1, 1],
+    );
+    const posted = state.posts.length;
+    await payButton(page).click({ force: true });
+    await settle(page);
+    ok('оплата недоступна', [await blocked(page), state.posts.length - posted], ['true', 0]);
+    ok('контакти на місці', await page.getByLabel(NAME_FIELD).inputValue(), CONTACTS.fullName);
+    await add(page, 'TEE_M');
+    ok('зміна іншої речі не знімає блок', [await blocked(page), await alerts(page)], ['true', [shortage('LONG_L')]]);
+    await add(page, 'LONG_L');
+    ok('зміна цієї — знімає', [await blocked(page), await alerts(page)], ['false', []]);
+
+    answer({ error: 'out-of-stock', availability: {}, missing: [] });
+    await press();
+    await says('порожній missing', 'Речі щойно розібрали. Перевірте кошик і спробуйте ще раз.');
+    ok('не блокує', await blocked(page), 'false');
+    answer({ error: 'teapot' });
+    await press();
+    await says('незнайома відповідь', PAY_FAILED);
+    ok('помилки', state.errors, []);
+    await context.close();
+  },
+
+  /** «Форма → сервер»: /api/checkout справжній, база недосяжна. */
+  async server(ok) {
+    const { context, page, state } = await open({ realCheckout: true });
+    await seed(page, { [CART]: cartWith({ TEE_M: 1, LONG_L: 1 }), [DRAFT]: CONTACTS });
+    await go(page);
+    await openWindow(page);
+    const press = async () => {
+      const [res] = await Promise.all([
+        page.waitForResponse('**/api/checkout'),
+        payButton(page).click(),
+      ]);
+      return [res.status(), (await res.json()).error];
+    };
+    state.tamper = (body) => ({ ...body, expectedAmount: body.expectedAmount - 100 });
+    ok('змінена сума', await press(), [409, 'price-changed']);
+    const changed = `Ціна змінилася. Нова сума: ${TEE + LONG} грн`;
+    ok('форма показує суму сервера', await until(() => alerts(page), [changed]), [changed]);
+    state.tamper = null;
+    // 503, а не 400: кошик пройшов перевірки й зупинився лише на базі.
+    ok('правильний змішаний кошик', await press(), [503, 'inventory-unavailable']);
+    ok('форма каже, що не вийшло', await until(() => alerts(page), [PAY_FAILED]), [PAY_FAILED]);
     ok('помилки', state.errors, []);
     await context.close();
   },
@@ -375,11 +577,9 @@ const groups = {
   async widget(ok) {
     for (const verdict of ['approved', 'declined']) {
       const { context, page, state } = await open();
-      await seed(page, { [DRAFT]: CONTACTS });
+      await seed(page, { [CART]: cartWith({ TEE_M: 1 }), [DRAFT]: CONTACTS });
       await go(page);
       await openWindow(page);
-      // Саме натиском: тоді блок розмірів «торкнутий» і показав би свою помилку.
-      await add(page, 'TEE_M');
       await submit(page, state);
       const paid = await payText(page);
       state.holdNav = true; // лишаємось на сторінці: так виглядає повільний перехід
@@ -394,11 +594,11 @@ const groups = {
       ok('оплата: кошик порожній', await store(page, CART), EMPTY);
       ok('оплата: чернетки немає', await store(page, DRAFT), null);
       ok('вікно показує оплачену суму', await payText(page), paid);
-      ok('без «Оберіть розмір»', await dialog(page).getByText('Оберіть розмір').count(), 0);
+      ok('і оплачений розмір', await rows(page).count(), 1);
       const name = page.getByLabel(NAME_FIELD);
       await tap(page, name);
       await page.keyboard.type('x');
-      await tap(page, sizeButton(page, 'TEE_M'));
+      await tap(page, plus(page, 'TEE_M'));
       await settle(page);
       ok('набір тексту не повертає чернетку', await store(page, DRAFT), null);
       ok('поле не змінилося', await name.inputValue(), CONTACTS.fullName);
@@ -457,7 +657,9 @@ const groups = {
     );
     await page.reload({ waitUntil: 'networkidle' });
     await openWindow(page);
-    ok('у замовленні 1 педаль', (await submit(page, state)).sizes, { STANDARD: 1 });
+    const order = await submit(page, state);
+    ok('у замовленні 1 педаль', order.sizes, { STANDARD: 1 });
+    ok('і сума з кнопки', order.expectedAmount, 13000);
     state.stock = { STANDARD: false };
     await closeWindow(page);
     await openWindow(page);
@@ -518,10 +720,10 @@ const groups = {
     ok('відкриття вікна починає відлік знову', await asked(c.state, before, 15), 15);
     await closeWindow(c.page);
     await openWindow(c.page);
-    ok('річ без наявності поза сумою', await payText(c.page), '0 ₴ (×0)');
+    ok('річ без наявності поза сумою', await payText(c.page), sum(0, 0));
     c.state.stock = { TEE_M: true };
     await tick(c.page, 1);
-    ok('повернулася в кошик без перезавантаження', await until(() => payText(c.page), `${TEE} ₴ (×1)`), `${TEE} ₴ (×1)`);
+    ok('повернулася в кошик без перезавантаження', await until(() => payText(c.page), sum(TEE, 1)), sum(TEE, 1));
     ok('помилки', c.state.errors, []);
     await c.context.close();
   },
@@ -539,12 +741,12 @@ const groups = {
       json: { error: 'out-of-stock', availability: { TEE_M: false }, missing: ['TEE_M'] },
     };
     await payButton(page).click();
-    await page.getByText('щойно розібрали').waitFor();
-    ok('відповідь 409 застосована', await payText(page), '0 ₴ (×0)');
+    await page.getByText('такої кількості вже немає').waitFor();
+    ok('відповідь 409 застосована', await payText(page), sum(0, 0));
     ok('старий запит іще в дорозі', typeof state.releaseStock, 'function');
     state.releaseStock?.();
     await settle(page, 600);
-    ok('його відповідь нічого не скасовує', await payText(page), '0 ₴ (×0)');
+    ok('його відповідь нічого не скасовує', await payText(page), sum(0, 0));
     ok('помилки', state.errors, []);
     await context.close();
   },
@@ -561,7 +763,7 @@ const groups = {
     await settle(page);
     ok('сервер надіслав нові ціни', state.rewritten > 0, true);
     await openWindow(page);
-    ok('вікно рахує за ними', await payText(page), '1111 ₴ (×1)');
+    ok('вікно рахує за ними', await payText(page), sum(1111, 1));
     ok('помилки', state.errors, []);
     await context.close();
   },
@@ -569,7 +771,7 @@ const groups = {
   async tabs(ok) {
     const { context, page: a, newPage, state } = await open();
     const b = await newPage();
-    await seed(a, {});
+    await seed(a, { [CART]: cartWith({ TEE_M: 1 }) });
     await go(a);
     await go(b);
     const writes = (page) => page.evaluate(() => window.__cartWrites);
@@ -577,16 +779,18 @@ const groups = {
     await openWindow(b);
     const before = await writes(a);
     await add(b, 'TEE_M');
-    ok('друга вкладка підхоплює кошик', await until(() => payText(a), `${TEE} ₴ (×1)`), `${TEE} ₴ (×1)`);
+    ok('друга вкладка підхоплює кошик', await until(() => payText(a), sum(2 * TEE, 2)), sum(2 * TEE, 2));
     ok('і не пише його назад', (await writes(a)) - before, 0);
     await go(b, '/?paid=1');
     await b.getByRole('heading', { name: 'Дякуємо' }).waitFor();
-    ok('оплачений кошик зникає з відкритої вкладки', await until(() => payText(a), '0 ₴ (×0)'), '0 ₴ (×0)');
+    ok('оплачений кошик зникає з відкритої вкладки', await until(() => payText(a), sum(0, 0)), sum(0, 0));
+    await b.evaluate(([key, v]) => localStorage.setItem(key, v), [CART, JSON.stringify(cartWith({ LONG_M: 1 }))]);
+    await until(() => payText(a), sum(LONG, 1));
     await add(a, 'LONG_M');
     await settle(a);
-    ok('і не повертається з наступною зміною', await store(a, CART), cartWith({ LONG_M: 1 }));
+    ok('оплачене не повертається з наступною зміною', await store(a, CART), cartWith({ LONG_M: 2 }));
     await b.evaluate((key) => localStorage.removeItem(key), CART);
-    ok('ключ прибрано — кошик порожній', await until(() => payText(a), '0 ₴ (×0)'), '0 ₴ (×0)');
+    ok('ключ прибрано — кошик порожній', await until(() => payText(a), sum(0, 0)), sum(0, 0));
     await settle(a);
     ok('прибраний ключ не записується знову', await store(a, CART), null);
     const total = (await writes(a)) + (await writes(b));

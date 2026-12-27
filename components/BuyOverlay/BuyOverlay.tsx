@@ -12,7 +12,7 @@ export function BuyOverlay() {
     <div className={styles.overlay}>
       <button
         className={styles.buy}
-        onClick={open}
+        onClick={() => open()}
         disabled={soldOut}
         data-sold-out={soldOut ? 'true' : undefined}
       >

@@ -1,15 +1,21 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { Product } from '@/lib/products';
 import type { CheckoutFormState } from '@/lib/types';
-import { draftKey } from '@/lib/cart';
+import { draftKey, payableSizes } from '@/lib/cart';
+import {
+  checkoutErrorMessage,
+  missingText,
+  PAY_FAILED_MSG,
+  type CheckoutError,
+} from '@/lib/checkoutErrors';
 import { validateCheckout } from '@/lib/validateCheckout';
 import styles from './CheckoutModal.module.css';
 import { useCheckout } from './CheckoutProvider';
 import { NovaPoshtaPicker } from './NovaPoshtaPicker';
 import { OtherDeliveryFields } from './OtherDeliveryFields';
-import { ProductSummary } from './ProductSummary';
+import { ItemSummary, ProductSummary } from './ProductSummary';
 import { VariantPicker } from './VariantPicker';
 
 type FieldKey = keyof CheckoutFormState;
@@ -25,7 +31,6 @@ const WIDGET_BLOCKED_MSG =
   'Платіжний віджет не завантажився. Найчастіше його ріже блокувальник реклами ' +
   'або антитрекер - вимкніть його для цього сайту й перезавантажте сторінку.';
 const WIDGET_LOADING_MSG = 'Платіжний віджет ще вантажиться - секунду.';
-const PAY_FAILED_MSG = 'Не вдалося почати оплату. Спробуйте ще раз.';
 
 const emptyForm = (product: Product): Contacts => ({
   productId: product.id,
@@ -44,13 +49,53 @@ const emptyForm = (product: Product): Contacts => ({
   zip: '',
 });
 
+/** Повідомлення на 409 разом із кошиком, про який воно говорить. */
+type Notice = CheckoutError & {
+  id: number;
+  sizes: Record<string, number>;
+  payable: Record<string, number>;
+};
+
+const sameCart = (a: Record<string, number>, b: Record<string, number>) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Що лишається від повідомлення, коли кошик чи наявність змінилися:
+ * той самий обʼєкт — воно й досі правда, null — уже ні.
+ */
+function stillTrue(
+  product: Product,
+  notice: Notice,
+  sizes: Record<string, number>,
+  payable: Record<string, number>,
+  available: Record<string, boolean> | null,
+): Notice | null {
+  // Педаль, як і раніше, тримає повідомлення до наступної відповіді.
+  if (!product.items) return notice;
+  if (notice.missing?.length) {
+    // Річ блокує оплату, доки покупець не змінив її кількість. Якщо її не було
+    // зовсім, а тепер є — склад повернувся, і повідомлення вже неправда.
+    const missing = notice.missing.filter(
+      (key) =>
+        sizes[key] === notice.sizes[key] &&
+        !(notice.availability?.[key] === false && available?.[key] !== false),
+    );
+    if (missing.length === notice.missing.length) return notice;
+    return missing.length ? { ...notice, missing, text: missingText(product, missing) } : null;
+  }
+  return sameCart(sizes, notice.sizes) && sameCart(payable, notice.payable) ? notice : null;
+}
+
 export function CheckoutForm({ product }: { product: Product }) {
   const {
     sizes,
     changeSize: changeCartSize,
+    first,
+    prices,
     clearCart,
     available,
     applyAvailability,
+    setPrices,
     payable,
     total,
     count,
@@ -85,7 +130,7 @@ export function CheckoutForm({ product }: { product: Product }) {
   const [submitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [stockMsg, setStockMsg] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   // Готовність платіжного віджета. Перевірка синхронна, у лінивому ініті:
   // форма монтується вже після кліку по кнопці покупки, тож зазвичай скрипт
   // давно на місці й «ГОТУЄМО ОПЛАТУ…» навіть не блимне.
@@ -95,6 +140,11 @@ export function CheckoutForm({ product }: { product: Product }) {
   const [widgetBlocked, setWidgetBlocked] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const priceRef = useRef<HTMLSpanElement>(null);
+  // Повідомлення зʼявляється під кнопкою оплати, тож докручуємо до нього, щоб
+  // на телефоні було видно обох.
+  const revealNotice = useCallback((el: HTMLElement | null) => {
+    el?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   // Чекаємо на скрипт WayForPay опитуванням, а не подією onLoad: тег <Script>
   // оголошений у кореневому layout, і форма може змонтуватись як до його
@@ -161,6 +211,11 @@ export function CheckoutForm({ product }: { product: Product }) {
     }
   };
 
+  // Речі дропу; та, з блока якої відкрили вікно, стоїть першою.
+  const items = product.items
+    ? [...product.items].sort((a, b) => Number(b.key === first) - Number(a.key === first))
+    : null;
+
   // Замовляється лише доступне: розпродане лишається в кошику, але не тут.
   const order: CheckoutFormState = { ...data, sizes: shown.payable };
   const errors = validateCheckout(order);
@@ -168,12 +223,20 @@ export function CheckoutForm({ product }: { product: Product }) {
   const visibleError = (k: FieldKey): string | undefined =>
     errors[k] && (touched[k] || submitAttempted) ? errors[k] : undefined;
 
+  if (notice) {
+    const kept = stillTrue(product, notice, sizes, payable, available);
+    if (kept !== notice) setNotice(kept);
+  }
+  const blocked = Boolean(notice?.missing?.length);
+  // Вікно педалі не міняється: «розібрали» лишається на старому місці, вгорі.
+  const soldOutOnTop = !product.items && Boolean(notice?.availability);
+
   // Одне місце для платіжних повідомлень під кнопкою.
   const payNotice = !widgetReady && widgetBlocked ? WIDGET_BLOCKED_MSG : payError;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || blocked) return;
     if (!valid) {
       setSubmitAttempted(true);
       return;
@@ -189,29 +252,35 @@ export function CheckoutForm({ product }: { product: Product }) {
       return;
     }
     setPayError(null);
+    // Нова спроба: відповідь на попередню вже нічого не пояснює.
+    setNotice(null);
     setSubmitting(true);
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(order),
+        // Сума з кнопки: якщо ціна вже інша, сервер не почне оплату мовчки.
+        body: JSON.stringify({ ...order, expectedAmount: shown.total }),
       });
       if (res.status === 409) {
-        // Товар розібрали, поки заповнювали форму: оновлюємо наявність,
-        // розпродане випадає із суми, і покупець обирає заново.
-        const body = (await res.json().catch(() => null)) as
-          | { availability?: Record<string, boolean> }
-          | null;
-        if (body?.availability) applyAvailability(body.availability);
-        setStockMsg(
-          product.showVariantPicker
-            ? 'На жаль, обраний розмір щойно розібрали. Оновили наявність.'
-            : 'На жаль, товар щойно розібрали. Оновили наявність.',
+        // Ціна чи склад змінилися, поки заповнювали форму: беремо нові з
+        // відповіді й кажемо про це біля кнопки. Оплата не починається.
+        const reply = checkoutErrorMessage(
+          product,
+          await res.json().catch(() => null),
+          shown.total,
         );
+        if (reply.prices) setPrices(reply.prices);
+        if (reply.availability) applyAvailability(reply.availability);
+        setNotice({
+          ...reply,
+          id: (notice?.id ?? 0) + 1,
+          sizes,
+          payable: reply.availability ? payableSizes(sizes, reply.availability) : payable,
+        });
         return;
       }
       if (!res.ok) throw new Error('checkout failed');
-      setStockMsg(null);
       const params = await res.json();
       // ref у редіректі: сторінка подяки перепитає фактичний статус у базі
       // (вердикт віджета — попередній, 3DS може підтвердитись пізніше).
@@ -244,20 +313,28 @@ export function CheckoutForm({ product }: { product: Product }) {
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} inert={paidOrder !== null}>
-      <ProductSummary product={product} sizes={shown.payable} />
-
-      {product.showVariantPicker && (
-        <VariantPicker
-          product={product}
-          sizes={shown.sizes}
-          available={available}
-          stockMsg={stockMsg}
-          error={visibleError('sizes')}
-          onChange={changeSize}
-        />
+      {items ? (
+        items.map((item, i) => (
+          <div key={item.key} className={styles.dropItem}>
+            <ItemSummary item={item} price={prices[item.variantKeys[0]]} />
+            <VariantPicker
+              product={product}
+              item={item}
+              sizes={shown.sizes}
+              available={available}
+              missing={notice?.missing ?? []}
+              error={i === 0 ? visibleError('sizes') : undefined}
+              onChange={changeSize}
+            />
+          </div>
+        ))
+      ) : (
+        <ProductSummary product={product} sizes={shown.payable} />
       )}
-      {!product.showVariantPicker && stockMsg && (
-        <span className={`${styles.fieldError} mono`}>{stockMsg}</span>
+      {soldOutOnTop && (
+        <span className={`${styles.fieldError} mono`} role="alert">
+          {notice?.text}
+        </span>
       )}
 
       <fieldset className={`${styles.block} ${styles.blockContact}`}>
@@ -359,15 +436,23 @@ export function CheckoutForm({ product }: { product: Product }) {
         <button
           type="submit"
           className={styles.pay}
-          aria-disabled={!valid || submitting || !widgetReady}
+          aria-disabled={!valid || submitting || !widgetReady || blocked}
         >
           {submitting ? 'ЗАЧЕКАЙТЕ…' : !widgetReady ? 'ГОТУЄМО ОПЛАТУ…' : (
             <span ref={priceRef} className={styles.payAmount}>
-              {shown.total} ₴{product.showVariantPicker ? ` (×${shown.count})` : ''}
+              {product.items ? `${shown.total} грн (×${shown.count})` : `${shown.total} ₴`}
             </span>
           )}
         </button>
       </div>
+
+      {/* key: кожна нова відповідь — новий alert, його озвучать і до нього
+          докрутить ще раз. */}
+      {notice && !soldOutOnTop && (
+        <p key={notice.id} ref={revealNotice} className={styles.payError} role="alert">
+          {notice.text}
+        </p>
+      )}
 
       {/* Пояснення про заблокований віджет має пріоритет над помилкою сабміту:
           воно каже, ЧОМУ кнопка неактивна, ще до того як у неї тицьнули. */}

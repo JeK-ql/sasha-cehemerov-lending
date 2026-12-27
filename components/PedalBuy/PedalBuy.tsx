@@ -43,7 +43,7 @@ export function PedalBuy() {
       <div className={styles.wrap} ref={anchorRef}>
         <button
           className={styles.buy}
-          onClick={open}
+          onClick={() => open()}
           disabled={soldOut}
           data-sold-out={soldOut ? 'true' : undefined}
         >
@@ -57,7 +57,7 @@ export function PedalBuy() {
         // скрінрідер не читав «Забрати» двічі.
         inert={!showSticky}
       >
-        <button className={`${styles.buy} ${styles.stickyBuy}`} onClick={open}>
+        <button className={`${styles.buy} ${styles.stickyBuy}`} onClick={() => open()}>
           {label}
         </button>
       </div>

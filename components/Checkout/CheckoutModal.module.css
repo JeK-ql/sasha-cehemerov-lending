@@ -1,6 +1,15 @@
 /* Real bold (900) for the title. BuyOverlay declares the Light (300) face;
    adding Black (900) under the same family lets the browser pick per
    font-weight — Light for the button, Black for the title. */
+/* Light оголошений і тут: синя тема набрана ним, і вікно не повинно залежати
+   від того, чи кнопка на сторінці оголосила його раніше. */
+@font-face {
+  font-family: 'KyivTypeSans';
+  src: url('/fonts-new/KyivTypeSans-Light.ttf') format('truetype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
 @font-face {
   font-family: 'KyivTypeSans';
   src: url('/fonts-new/KyivTypeSans-Black.ttf') format('truetype');
@@ -139,14 +148,45 @@
   --ck-muted: var(--page-muted);
   --ck-error: var(--page-accent);
   --ck-cta-bg: #e8eaf0;
-  --ck-cta-text: #0b0d1c;
+  --ck-cta-text: var(--page-bg);
   --ck-ac-bg: var(--page-bg);
   --ck-ac-border: var(--page-muted);
   --ck-ac-text: var(--page-text);
   --ck-ac-line: var(--page-line);
   --ck-ac-hover-bg: #e8eaf0;
-  --ck-ac-hover-text: #0b0d1c;
+  --ck-ac-hover-text: var(--page-bg);
   --ck-ac-head: var(--page-muted);
+  font-weight: 300;
+}
+/* Одна гарнітура на все вікно: кнопки, підписи й помилки, які в інших темах
+   набрані Oswald і моноширинним. */
+.panel[data-theme='smoke'] * { font-family: 'KyivTypeSans', system-ui, sans-serif; }
+/* Жирним — лише назви, ціни, розміри й сума. */
+.panel[data-theme='smoke'] .orderName,
+.panel[data-theme='smoke'] .itemPrice,
+.panel[data-theme='smoke'] .segBtn,
+.panel[data-theme='smoke'] .sizeQtyLabel,
+.panel[data-theme='smoke'] .sizeQtyCount,
+.panel[data-theme='smoke'] .qtyBtn,
+.panel[data-theme='smoke'] .removeBtn,
+.panel[data-theme='smoke'] .pay { font-weight: 900; }
+.panel[data-theme='smoke'] .fieldLabel,
+.panel[data-theme='smoke'] .fieldHint { color: var(--ck-dim); }
+/* Червоний — лише для помилок: ні фокус, ні «розпродано» ним не позначаються. */
+.panel[data-theme='smoke'] .soldOut { color: var(--ck-dim); }
+.panel[data-theme='smoke'] .input { border-color: var(--ck-dim); }
+.panel[data-theme='smoke'] .input:focus { border-color: var(--ck-text); }
+.panel[data-theme='smoke'] .input[data-invalid='true'] { border-color: var(--ck-error); }
+.panel[data-theme='smoke'] .segBtn { border-color: var(--ck-dim); }
+.panel[data-theme='smoke'] .segBtn[data-active='true'] { border-color: var(--ck-cta-bg); }
+.panel[data-theme='smoke'] .pay { border: 1.5px solid var(--ck-cta-bg); }
+.panel[data-theme='smoke'] .acItem { min-height: 44px; }
+/* На межі кошика «+» гасне контуром: прозорість на синьому з'їдає знак. */
+.panel[data-theme='smoke'] .qtyBtn[aria-disabled='true'] {
+  opacity: 1;
+  background: none;
+  border: 1.5px solid var(--page-line);
+  color: var(--ck-dim);
 }
 /* Дрібнішого за 11px у цій темі немає. */
 .panel[data-theme='smoke'] .orderMeta,
@@ -159,13 +199,17 @@
 .panel[data-theme='smoke'] .acHead,
 .panel[data-theme='smoke'] .acTag { font-size: 11px; }
 .panel[data-theme='smoke'] .segRow + .fieldHint { margin-bottom: 6px; }
+.panel[data-theme='smoke'] .x { width: 44px; height: 44px; }
+.panel[data-theme='smoke'] .qtyBtnSmall { width: 44px; height: 44px; line-height: 44px; }
 .panel[data-theme='smoke'] .input::placeholder { color: var(--ck-dim); }
 /* Прозорість на синьому з'їдає і суму на кнопці, і «РОЗПРОДАНО», тому
-   неактивний стан — приглушені кольори в повну силу. */
+   неактивний стан — контур і приглушений колір у повну силу. */
 .panel[data-theme='smoke'] .pay:disabled,
 .panel[data-theme='smoke'] .pay[aria-disabled='true'] {
   opacity: 1;
-  background: var(--page-muted);
+  background: none;
+  border-color: var(--ck-dim);
+  color: var(--ck-dim);
 }
 .panel[data-theme='smoke'] .segBtn:disabled {
   opacity: 1;
@@ -338,6 +382,34 @@
 .sizeQtyCount { min-width: 26px; text-align: center; font-size: 15px; }
 .qtyBtnSmall { width: 40px; height: 40px; font-size: 20px; line-height: 40px; }
 
+/* ---------- речі дропу: одна під одною ---------- */
+.dropItem + .dropItem { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--ck-line); }
+/* Шапка речі щільніша за педальну й без рамок навколо фото. */
+.itemOrder { gap: 10px; padding: 0; border: none; }
+.dropItem .block { margin-top: 14px; }
+.dropItem .segLabel { margin-bottom: 8px; }
+/* Фото компактне: на телефоні під ним одразу мають бути видні розміри. */
+.itemPhoto { display: block; width: 100%; max-width: 260px; height: auto;
+  aspect-ratio: 1; object-fit: cover; }
+.itemPrice { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+  gap: 2px 8px; margin-top: 6px; font-size: 16px; }
+.itemRegular { font-size: 13px; color: var(--ck-dim); }
+.saleNote { font-size: 11px; color: var(--ck-dim); }
+.srOnly {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---------- обрані розміри речі ---------- */
+/* Розмір, якого не вистачило: причину каже повідомлення біля кнопки оплати. */
+.chosenSize[data-missing='true'] { border-left: 3px solid var(--ck-error); padding-left: 10px; }
+.unavailableNote { font-size: 12px; line-height: 1.45; color: var(--ck-error); margin-top: 6px; }
+.removeBtn {
+  min-height: 44px; padding: 0 16px; flex: none; cursor: pointer;
+  background: none; border: 1.5px solid var(--ck-cta-bg); color: var(--ck-cta-bg);
+  font-size: 14px; text-transform: uppercase;
+}
+
 /* ---------- Segment controls (розмір, спосіб доставки) ---------- */
 .segLabel { margin-bottom: 12px; }
 .segRow { display: flex; gap: 8px; }
@@ -356,13 +428,6 @@
 .segBtn[data-active='true'] { background: var(--ck-cta-bg); color: var(--ck-cta-text); }
 .segBtn:not([data-active='true']):active { transform: scale(0.97); }
 .segBtn:disabled { opacity: .45; cursor: not-allowed; }
-/* Розміри футболки: чотири кнопки в один ряд на телефоні не влазять —
-   «МАЛЕНЬКИЙ ×2» не вміщається в чверть екрана. До 480px сітка 2×2,
-   ширше — один ряд, як решта сегментів форми. */
-.sizeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 480px) {
-  .sizeGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 /* Підпис під назвою розпроданого розміру. */
 .soldOut { display: block; font-size: 8px; letter-spacing: .08em; color: var(--ck-error); }
 .segRow + .fieldError, .segRow + .fieldHint { margin-top: 10px; }
@@ -386,7 +451,8 @@
 .x:focus-visible,
 .pay:focus-visible,
 .qtyBtn:focus-visible,
-.segBtn:focus-visible {
+.segBtn:focus-visible,
+.removeBtn:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
@@ -404,6 +470,8 @@
   font-size: 11px;
   line-height: 1.45;
   text-align: center;
+  white-space: pre-line; /* по рядку на кожну річ, якої не вистачило */
+  scroll-margin-bottom: 16px; /* щоб, докручене, не липло до краю екрана */
 }
 
 /* ---------- NovaPoshtaPicker additions (ported from /) ---------- */

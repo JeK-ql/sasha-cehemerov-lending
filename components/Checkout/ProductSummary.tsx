@@ -1,9 +1,45 @@
 'use client';
 
 import Image from 'next/image';
-import type { Product } from '@/lib/products';
+import type { DropItem, Product } from '@/lib/products';
 import { variantKeys } from '@/lib/products';
+import { saleLabel, type VariantPrice } from '@/lib/pricing';
 import styles from './CheckoutModal.module.css';
+
+/** Та сама шапка для однієї речі дропу: фото, назва, матеріал і ціна. */
+export function ItemSummary({ item, price }: { item: DropItem; price: VariantPrice }) {
+  const cover = item.slides[0];
+  return (
+    <div className={`${styles.order} ${styles.itemOrder}`}>
+      <Image
+        src={cover.kind === 'image' ? cover.src : cover.poster}
+        alt=""
+        width={260}
+        height={260}
+        className={styles.itemPhoto}
+      />
+      <div className={styles.orderInfo}>
+        <div className={styles.orderName}>{item.title}</div>
+        <div className={`${styles.orderMeta} mono`}>
+          {item.material[0].toUpperCase() + item.material.slice(1)} · {item.warmthNote}
+        </div>
+        <div className={styles.itemPrice}>
+          {price.sale && (
+            <s className={styles.itemRegular}>
+              <span className={styles.srOnly}>Стара ціна: </span>
+              {price.regular} грн
+            </s>
+          )}
+          <span>
+            {price.sale && <span className={styles.srOnly}>Ціна зі знижкою: </span>}
+            {price.current} грн
+          </span>
+          {price.sale && <span className={styles.saleNote}>{saleLabel(price.sale)}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Шапка замовлення: фото, назва, обрані варіанти. Для товарів з описом і
