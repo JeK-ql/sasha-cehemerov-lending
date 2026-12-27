@@ -10,7 +10,8 @@
     "test": "vitest run",
     "optimize:images": "node scripts/optimize-images.mjs",
     "refresh:cities": "node scripts/refresh-popular-cities.mjs",
-    "seed:stock": "node scripts/seed-stock.mjs"
+    "seed:stock": "node scripts/seed-stock.mjs",
+    "assets:thermo": "node scripts/prepare-thermo-assets.mjs"
   },
   "dependencies": {
     "@next/third-parties": "^16.2.6",

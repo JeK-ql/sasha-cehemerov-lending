@@ -3,6 +3,7 @@
 # Local-only folders (keep out of git)
 .superpowers/
 source-assets/
+new/
 
 # dependencies
 /node_modules

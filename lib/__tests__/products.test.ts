@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   PRODUCTS,
@@ -134,7 +136,7 @@ describe('DROP02: футболка й лонгслів в одному коши�
       warmthNote: 'сіра, від тепла світлішає',
       variantKeys: ['TEE_M', 'TEE_L', 'TEE_XL'],
       thumb: '/thermo-tee-1.webp',
-      ogImage: '/og-thermo-tee.jpg',
+      ogImage: '/thermo-tee-1.webp',
     });
     expect(long).toMatchObject({
       key: 'long',
@@ -146,7 +148,7 @@ describe('DROP02: футболка й лонгслів в одному коши�
       warmthNote: 'сірий, від тепла світлішає',
       variantKeys: ['LONG_M', 'LONG_L', 'LONG_XL'],
       thumb: '/thermo-long-1.webp',
-      ogImage: '/og-thermo-long.jpg',
+      ogImage: '/thermo-long-1.webp',
     });
     expect(p.ogImage).toBe('/og-thermo.jpg');
   });
@@ -179,6 +181,22 @@ describe('DROP02: футболка й лонгслів в одному коши�
     const alts = [...tee.slides, ...long.slides].map((s) => s.alt);
     expect(alts.every((a) => a.trim().length > 0)).toBe(true);
     expect(new Set(alts).size).toBe(alts.length);
+  });
+
+  // Реєстр посилається на файли рядками: без цієї перевірки пропущене фото
+  // видно лише покупцеві.
+  it('кожен файл кадрів, постерів, мініатюр і картинок для соцмереж лежить у public/', () => {
+    const files = [p.thumb, p.ogImage].concat(
+      [tee, long].flatMap((item) => [
+        item.thumb,
+        item.ogImage,
+        ...item.slides.flatMap((s) => (s.kind === 'video' ? [s.src, s.poster] : [s.src])),
+      ]),
+    );
+    const missing = [...new Set(files)].filter(
+      (file) => !file || !existsSync(path.join(__dirname, '../../public', file)),
+    );
+    expect(missing).toEqual([]);
   });
 
   it('itemOfVariant знаходить товар за ключем варіанта', () => {

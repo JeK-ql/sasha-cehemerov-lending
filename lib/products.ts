@@ -295,7 +295,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
           },
         ],
         thumb: '/thermo-tee-1.webp',
-        ogImage: '/og-thermo-tee.jpg',
+        ogImage: '/thermo-tee-1.webp',
         schemaDescription:
           'Футболка «Димна Суміш 2017» з коттону термохром: сіра, від тепла світлішає. Мерч Sasha Chemerov × Димна Суміш.',
       },
@@ -353,7 +353,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
           },
         ],
         thumb: '/thermo-long-1.webp',
-        ogImage: '/og-thermo-long.jpg',
+        ogImage: '/thermo-long-1.webp',
         schemaDescription:
           'Лонгслів «ОБожеМій» з коттону термохром: сірий, від тепла світлішає. Мерч Sasha Chemerov × Димна Суміш.',
       },
