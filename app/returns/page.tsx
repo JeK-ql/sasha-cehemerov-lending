@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     url: 'https://isusneisus.com/returns',
     // Сторінка задає власний openGraph, тож images батька не успадковуються —
     // додаємо явно, інакше прев'ю посилання буде без картинки.
-    images: [PRODUCTS.DROP01.ogImage!],
+    images: [PRODUCTS.DROP02.ogImage!],
   },
 };
 

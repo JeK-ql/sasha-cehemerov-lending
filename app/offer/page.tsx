@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     url: 'https://isusneisus.com/offer',
     // Сторінка задає власний openGraph, тож images батька не успадковуються —
     // додаємо явно, інакше прев'ю посилання буде без картинки.
-    images: [PRODUCTS.DROP01.ogImage!],
+    images: [PRODUCTS.DROP02.ogImage!],
   },
 };
 
@@ -54,8 +54,8 @@ export default function OfferPage() {
           сайті на умовах цієї оферти.
         </li>
         <li>
-          <strong>Товар</strong> - оверсайз-футболка «too much яром too much
-          долиною» (Дроп 01) та інша продукція, представлена на сайті.
+          <strong>Товар</strong> - футболка «Димна Суміш 2017», лонгслів
+          «ОБожеМій» та інша продукція, представлена на сайті.
         </li>
         <li>
           <strong>Сайт</strong> - інтернет-ресурс за адресою isusneisus.com.

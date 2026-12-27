@@ -11,27 +11,25 @@ const display = Montserrat({ subsets: ['latin', 'cyrillic'], weight: ['900'], va
 const oswald = Oswald({ subsets: ['latin', 'cyrillic'], weight: ['600', '700'], variable: '--font-oswald' });
 const mono = IBM_Plex_Mono({ subsets: ['latin', 'cyrillic'], weight: ['400'], variable: '--font-mono' });
 
-// Ціна з реєстру — опис для пошуковиків і соцмереж показує ту саму суму,
-// що й чекаут.
-const teePrice = `${PRODUCTS.DROP01.price} ₴`;
+const title = 'Футболка «Димна Суміш 2017» і лонгслів «ОБожеМій» - мерч Sasha Chemerov × Димна Суміш';
+// Без ціни: цей опис не перебудовується під час запиту.
+const description = PRODUCTS.DROP02.schemaDescription;
 
 export const metadata: Metadata = {
-  title: 'too much яром too much долиною - мерч Sasha Chemerov × Димна Суміш',
-  description:
-    `Оверсайз-футболка «too much яром too much долиною» - лімітований дроп 01 Sasha Chemerov × Димна Суміш. ${teePrice}, доставка Новою Поштою по Україні, оплата карткою через WayForPay.`,
+  title,
+  description,
   metadataBase: new URL('https://isusneisus.com'),
   alternates: {
     canonical: '/',
   },
   openGraph: {
-    title: 'too much яром too much долиною - мерч Sasha Chemerov × Димна Суміш',
-    description:
-      `Лімітований дроп 01. ${teePrice}, доставка Новою Поштою по Україні.`,
+    title,
+    description,
     url: 'https://isusneisus.com/',
     siteName: 'isusneisus.com',
     locale: 'uk_UA',
     type: 'website',
-    images: [PRODUCTS.DROP01.ogImage!],
+    images: [PRODUCTS.DROP02.ogImage!],
   },
 };
 

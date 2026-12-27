@@ -1,5 +1,6 @@
 import { SITE_URL } from './config';
-import { variantKeys, type Product } from './products';
+import { saleLastDay, type PriceList } from './pricing';
+import { variantKeys, type DropItem, type Product } from './products';
 import { SOCIAL_LINKS } from './socials';
 
 export const organizationLd = {
@@ -12,25 +13,39 @@ export const organizationLd = {
   sameAs: SOCIAL_LINKS.map((s) => s.url),
 };
 
-export function productLd(product: Product) {
+interface ProductLdFields {
+  id: string;
+  name: string;
+  sku: string;
+  brandName: string;
+  image: string | null;
+  description: string;
+  size?: string[];
+  path: string;
+  currency: Product['currency'];
+  price: number;
+  /** Останній день цієї ціни; не задано — ціна безстрокова. */
+  priceValidUntil?: string;
+}
+
+function offerLd(f: ProductLdFields) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    '@id': `${SITE_URL}/#product-${product.id}`,
-    name: product.name,
-    sku: product.sku,
-    // Бренд у товару свій: футболку випускає артист, педаль зібрала Kosko FX.
-    brand: { '@type': 'Brand', name: product.brandName },
-    image: product.ogImage ? [`${SITE_URL}${product.ogImage}`] : undefined,
-    description: product.schemaDescription,
-    // Розміри декларуємо лише там, де вибір справді є.
-    size: product.showVariantPicker ? variantKeys(product) : undefined,
+    '@id': `${SITE_URL}/#product-${f.id}`,
+    name: f.name,
+    sku: f.sku,
+    // Бренд у товару свій: мерч випускає артист, педаль зібрала Kosko FX.
+    brand: { '@type': 'Brand', name: f.brandName },
+    image: f.image ? [`${SITE_URL}${f.image}`] : undefined,
+    description: f.description,
+    size: f.size,
     offers: {
       '@type': 'Offer',
-      url: `${SITE_URL}${product.path}`,
-      priceCurrency: product.currency,
-      price: String(product.price),
-      priceValidUntil: '2026-12-31',
+      url: `${SITE_URL}${f.path}`,
+      priceCurrency: f.currency,
+      price: String(f.price),
+      priceValidUntil: f.priceValidUntil,
       availability: 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition',
       seller: { '@id': `${SITE_URL}/#organization` },
@@ -55,4 +70,40 @@ export function productLd(product: Product) {
       },
     },
   };
+}
+
+/** Товар з однією ціною (педаль). */
+export function productLd(product: Product) {
+  return offerLd({
+    id: product.id,
+    name: product.name,
+    sku: product.sku,
+    brandName: product.brandName,
+    image: product.ogImage,
+    description: product.schemaDescription,
+    // Розміри декларуємо лише там, де вибір справді є.
+    size: product.showVariantPicker ? variantKeys(product) : undefined,
+    path: product.path,
+    currency: product.currency,
+    price: product.price,
+  });
+}
+
+/** Одна річ дропу: ціна та її строк — з того самого прайсу, що й у вікні замовлення. */
+export function dropItemLd(product: Product, item: DropItem, prices: PriceList) {
+  // Усі розміри речі коштують однаково.
+  const { current, sale } = prices[item.variantKeys[0]];
+  return offerLd({
+    id: item.sku,
+    name: item.title,
+    sku: item.sku,
+    brandName: product.brandName,
+    image: item.ogImage,
+    description: item.schemaDescription,
+    size: product.variants.filter((v) => item.variantKeys.includes(v.key)).map((v) => v.label),
+    path: `${product.path}#${item.anchor}`,
+    currency: product.currency,
+    price: current,
+    priceValidUntil: sale ? saleLastDay(sale.endsAt) : undefined,
+  });
 }

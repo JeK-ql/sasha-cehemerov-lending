@@ -9,7 +9,7 @@ export default function NotFound() {
       <Header />
 
       <section className={styles.content}>
-        <p className={`${styles.kicker} mono`}>DROP 01 // Загублена сторінка</p>
+        <p className={`${styles.kicker} mono`}>Загублена сторінка</p>
 
         <div className={styles.posterBlock}>
           <span className={`${styles.code} display`} aria-hidden="true">

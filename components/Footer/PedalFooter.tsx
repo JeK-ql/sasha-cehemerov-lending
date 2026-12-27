@@ -55,7 +55,7 @@ export function PedalFooter() {
           {/* transitionTypes: зворотний бік переходу «зін-флаєр» — зін падає
               вниз і відкриває головну (див. globals.css). */}
           <Link href="/" className={styles.promo} transitionTypes={['pedal-close']}>
-            Футболка «too much яром too much долиною»
+            Футболка й лонгслів «Димна Суміш»
           </Link>
           <Link href="/offer">Публічна оферта</Link>
           <Link href="/returns">Умови повернення</Link>

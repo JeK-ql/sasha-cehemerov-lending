@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { ViewTransition, type CSSProperties } from 'react';
 import { preload } from 'react-dom';
 import { CheckoutProvider } from '@/components/Checkout/CheckoutProvider';
@@ -12,8 +13,9 @@ import { Footer } from '@/components/Footer/Footer';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
 import { iceDown } from '@/lib/icicles';
-import { priceList } from '@/lib/pricing';
-import { productLd } from '@/lib/structuredData';
+import { priceList, saleLabel } from '@/lib/pricing';
+import { dropItemLd } from '@/lib/structuredData';
+import { SITE_URL } from '@/lib/config';
 import { ORDER_REF_RE } from '@/lib/orderReference';
 import styles from './page.module.css';
 
@@ -37,6 +39,32 @@ const ICE = {
 /** Після свят сніг зникає сам. */
 const SNOW_UNTIL = Date.parse('2027-01-16T00:00:00+02:00');
 
+/**
+ * Функція, а не обʼєкт metadata: сторінка рендериться під час запиту (читає
+ * searchParams), тож і опис з ціною щоразу новий — після кінця знижки в ньому
+ * не лишиться стара. Заголовок приходить із layout.
+ */
+export function generateMetadata(): Metadata {
+  const prices = priceList(product, new Date());
+  const [tee, long] = product.items!.map((item) => prices[item.variantKeys[0]]);
+  const sale = tee.sale ? ` (${saleLabel(tee.sale)})` : '';
+  const description = `${product.schemaDescription} Футболка ${tee.current} грн, лонгслів ${long.current} грн${sale}. Доставка Новою Поштою по Україні, оплата карткою через WayForPay.`;
+
+  return {
+    description,
+    // openGraph сторінки заміняє батьківський повністю, тому поля повторені;
+    // og:title Next підставляє із заголовка.
+    openGraph: {
+      description,
+      url: `${SITE_URL}${product.path}`,
+      siteName: 'isusneisus.com',
+      locale: 'uk_UA',
+      type: 'website',
+      images: [product.ogImage!],
+    },
+  };
+}
+
 type SearchParams = Promise<{ paid?: string; ref?: string }>;
 
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
@@ -44,11 +72,11 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const { paid, ref } = await searchParams;
   const thankState = paid === '1' ? 'ok' : paid === '0' ? 'fail' : null;
   const orderRef = ref && ORDER_REF_RE.test(ref) ? ref : undefined;
-
   const now = new Date();
+  const prices = priceList(product, now);
 
   return (
-    <CheckoutProvider product={product} prices={priceList(product, now)}>
+    <CheckoutProvider product={product} prices={prices}>
       {/* Перехід «зін-флаєр» (див. globals.css): коли педаль накриває екран,
           головна лишається видимою під нею і ледь відступає вглиб; на
           зворотному шляху — чекає під флаєром, що падає. Для решти навігацій
@@ -98,10 +126,13 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           )}
         </main>
       </ViewTransition>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd(product)) }}
-      />
+      {product.items!.map((item) => (
+        <script
+          key={item.key}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(dropItemLd(product, item, prices)) }}
+        />
+      ))}
     </CheckoutProvider>
   );
 }
