@@ -1,39 +1,32 @@
-/* Стікер приклеєний до екрана (fixed) і видимий увесь скрол; коли у вʼюпорті
-   зʼявляється футер, компонент вішає .hidden (див. IntersectionObserver у
-   PedalSticker.tsx). z-index 2 — над відео й BuyOverlay (1), під хедером (40)
-   і чекаутом/ThankYou (60). */
+/* Стікер приклеєний у кутку першого екрана, біля самого краю, і відходить
+   разом із ним. z-index 2 — над відео й BuyOverlay (1). */
 .sticker {
-  position: fixed;
-  right: 14px;
-  bottom: calc(14px + env(safe-area-inset-bottom));
+  position: absolute;
+  right: 4px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
   z-index: 2;
   display: block;
   -webkit-tap-highlight-color: transparent;
   /* «Наліплюється» після появи сторінки; backwards ховає його до старту. */
   animation: slapOn 0.5s var(--ease-out) 0.9s backwards;
-  transition: transform 0.25s var(--ease-out), opacity 0.25s var(--ease-glide);
+  transition: transform 0.25s var(--ease-out);
   will-change: transform;
 }
 .sticker:hover { transform: scale(1.06) rotate(3deg); }
 .sticker:active { transform: scale(0.94) rotate(0deg); }
-/* Фокус-кільце бежевим кольором кнопки «Придбати» — видиме на темному відео. */
+/* Кільце впритул: з більшим відступом край екрана обрізав би його. */
 .sticker:focus-visible {
-  outline: 2px solid #dcc5a3;
-  outline-offset: 5px;
+  outline: 2px solid var(--page-text);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px var(--page-bg);
   border-radius: 50%;
-}
-
-/* Футер у вʼюпорті — стікер тихо зникає, щоб не закривати його вміст. */
-.hidden {
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* Хитання — на картинці, а не на лінку: hover-transform лінка й нескінченна
    анімація не бʼються за одну transform-властивість. */
 .image {
   display: block;
-  width: 76px;
+  width: 52px;
   height: auto;
   /* Точка «де стікер ще тримається на клею» — праворуч від розриву. */
   transform-origin: 62% 38%;
@@ -41,8 +34,8 @@
 }
 
 @media (min-width: 768px) {
-  .sticker { right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); }
-  .image { width: 108px; }
+  .sticker { right: 8px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .image { width: 72px; }
 }
 
 @keyframes slapOn {

@@ -5,6 +5,43 @@
   min-height: 100vh;
 }
 
+/* Прив'язка екранів — лише поки на сторінці є головна. Точки зупинки: верх
+   сторінки (хедер), другий екран і футер; для колеса миші ще є WheelSnap. */
+html:has(.page) {
+  scroll-snap-type: y mandatory;
+}
+/* На низькому екрані блок не вміщається у вікно, і прив'язка заважала б. */
+@media (max-height: 500px) {
+  html:has(.page) {
+    scroll-snap-type: none;
+  }
+}
+.page > header {
+  scroll-snap-align: start;
+}
+.screen {
+  position: relative;
+  flex: none;
+  height: 100svh;
+  /* Щоб плашка з кнопкою вміщалася й на телефоні, покладеному набік. */
+  min-height: 420px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  /* Наліпка «наліплюється» збільшеною й вилазить за край: без обрізання
+     телефон розширював би під неї всю сторінку. */
+  overflow: clip;
+}
+/* Перший екран — те, що лишається під хедером. Якір на нього веде на самий
+   верх сторінки. */
+.screen:first-of-type {
+  height: calc(100svh - var(--header-h));
+  scroll-snap-align: none;
+  scroll-margin-top: var(--header-h);
+}
+.page > footer {
+  scroll-snap-align: end;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

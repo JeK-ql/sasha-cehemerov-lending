@@ -1,0 +1,63 @@
+/* Шип стоїть по центру внизу першого екрана, під кнопкою. */
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  z-index: 1;
+  width: 46px;
+  height: 46px;
+  margin-left: -23px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-glide);
+  -webkit-tap-highlight-color: transparent;
+}
+.hint[data-visible='true'],
+.hint:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.hint:focus-visible {
+  outline: 2px solid var(--page-text);
+  box-shadow: 0 0 0 5px var(--page-bg);
+}
+.hint svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--page-text);
+  /* Синя тінь тримає білий шип видимим і на світлій тканині. */
+  filter: drop-shadow(0 0 2px var(--page-bg)) drop-shadow(0 0 5px var(--page-bg));
+}
+.hint[data-visible='true'] svg {
+  animation: nudge 2s ease-in-out infinite;
+}
+
+/* На невисокому екрані стрілка тулиться нижче, щоб не торкатися кнопки. */
+@media (max-height: 759px) {
+  .hint { bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+/* Ноутбучна висота: під кнопкою тісно, тому шип менший і хитається менше. */
+@media (min-width: 768px) and (max-height: 719px) {
+  .hint {
+    width: 32px;
+    height: 32px;
+    margin-left: -16px;
+    bottom: calc(4px + env(safe-area-inset-bottom));
+    --nudge: 4px;
+  }
+}
+/* А коли під кнопкою місця для неї нема зовсім — її немає. */
+@media (max-height: 639px) {
+  .hint { display: none; }
+}
+
+@keyframes nudge {
+  0%, 100% { transform: none; }
+  50%      { transform: translateY(var(--nudge, 10px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint { transition: none; }
+  .hint[data-visible='true'] svg { animation: none; }
+}

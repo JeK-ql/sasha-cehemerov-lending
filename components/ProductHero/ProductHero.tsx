@@ -1,49 +1,60 @@
-import type { Product } from '@/lib/products';
+'use client';
+
+import { useEffect, useRef } from 'react';
+import type { DropItem, Slide } from '@/lib/products';
 import styles from './ProductHero.module.css';
 
-/**
- * Головне медіа сторінки товару. Плейсхолдер — для товарів, чиї файли ще
- * не приїхали від команди: він видимий і в проді, і в код-ревʼю.
- */
-export function ProductHero({ product }: { product: Product }) {
-  if (product.media.kind === 'video') {
-    return (
-      <video
-        className={styles.fill}
-        src={product.media.src}
-        poster={product.media.poster}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-hidden="true"
-      />
-    );
-  }
+export type VideoSlide = Extract<Slide, { kind: 'video' }>;
 
-  if (product.media.kind === 'image') {
-    // Це LCP-елемент сторінки товару (повноекранне фото на дроп-сторінці,
-    // яку відкриють переважно з телефону за посиланням із соцмереж) —
-    // fetchPriority і decoding=async підказують браузеру качати й
-    // декодувати його одразу, не чекаючи черги. preload() з тим самим
-    // src викликається в page.tsx, щоб браузер дізнався про файл ще до
-    // того, як дійде розбору цього тега.
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        className={styles.fill}
-        src={product.media.src}
-        alt=""
-        fetchPriority="high"
-        decoding="async"
-      />
+/**
+ * Відео речі на весь екран. Грає без звуку, поки його видно. Без autoPlay:
+ * зі зменшеним рухом лишається заставка, а відео нижчого екрана не качається,
+ * доки до нього не долистали.
+ */
+export function ProductHero({
+  item,
+  video,
+  eager,
+}: {
+  item: DropItem['key'];
+  video: VideoSlide;
+  /** Перший екран: метадані відео беремо одразу. */
+  eager: boolean;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Саме частка, а не isIntersecting: екран, що лише торкається краю
+        // вікна, теж «перетинається», і друге відео почало б качатися одразу.
+        if (entries[entries.length - 1].intersectionRatio >= 0.01) {
+          // Відмова автозапуску (енергозбереження) — лишається заставка.
+          el.play().catch(() => {});
+        } else {
+          el.pause();
+        }
+      },
+      { threshold: 0.01 },
     );
-  }
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className={styles.placeholder} role="img" aria-label={product.name}>
-      <span className={`${styles.placeholderText} display`}>{product.media.caption}</span>
-    </div>
+    <video
+      ref={ref}
+      className={styles.fill}
+      data-item={item}
+      src={video.src}
+      poster={video.poster}
+      muted
+      loop
+      playsInline
+      preload={eager ? 'metadata' : 'none'}
+      aria-hidden="true"
+    />
   );
 }

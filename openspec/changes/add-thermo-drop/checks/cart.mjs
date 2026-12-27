@@ -255,8 +255,9 @@ const go = (page, url = '/') => page.goto(base + url, { waitUntil: 'networkidle'
 const settle = (page, ms = 300) => page.waitForTimeout(ms);
 const dialog = (page) => page.getByRole('dialog');
 
+/** Першою кнопкою сторінки: на головній це футболка. */
 async function openWindow(page) {
-  await page.getByRole('button', { name: 'Забрати' }).last().click();
+  await page.getByRole('button', { name: 'Забрати' }).first().click();
   await dialog(page).waitFor();
   await page.waitForLoadState('networkidle');
 }
@@ -319,18 +320,10 @@ const bothOnScreen = async (page) => [
   await onScreen(payButton(page)),
 ];
 
-/**
- * Відкриває вікно з блока речі. Кнопок із ключем на головній ще немає, тому
- * open() провайдера дістається через внутрішнє дерево React; щойно кнопки
- * зʼявляться, тиснути треба їх.
- */
+/** Відкриває вікно кнопкою з екрана речі. */
 async function openFrom(page, item) {
-  await page.evaluate((key) => {
-    const button = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Забрати');
-    let fiber = button[Object.keys(button).find((n) => n.startsWith('__reactFiber'))];
-    while (fiber && !fiber.memoizedProps?.value?.open) fiber = fiber.return;
-    fiber.memoizedProps.value.open(key);
-  }, item);
+  const id = item === 'tee' ? 'futbolka' : 'longsliv';
+  await page.locator(`#${id}`).getByRole('button', { name: 'Забрати' }).click();
   await dialog(page).waitFor();
   await page.waitForLoadState('networkidle');
 }
@@ -755,7 +748,7 @@ const groups = {
     await seed(page, { [CART]: cartWith({ TEE_M: 1 }), [DRAFT]: CONTACTS });
     await go(page);
     state.holdStock = true;
-    await page.getByRole('button', { name: 'Забрати' }).click();
+    await page.getByRole('button', { name: 'Забрати' }).first().click();
     await dialog(page).waitFor();
     state.checkout = {
       status: 409,

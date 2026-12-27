@@ -1,5 +1,5 @@
 .header {
-  position: sticky; top: 0; z-index: 40;
+  position: relative; z-index: 40;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -11,5 +11,5 @@
 }
 .logo { height: 36px; width: auto; display: block; }
 @media (min-width: 768px) {
-  .logo { height: 48px; }
+  .logo { height: 46px; }
 }

@@ -2,9 +2,11 @@ import { ViewTransition } from 'react';
 import { preload } from 'react-dom';
 import { CheckoutProvider } from '@/components/Checkout/CheckoutProvider';
 import { Header } from '@/components/Header/Header';
-import { ProductHero } from '@/components/ProductHero/ProductHero';
+import { ProductHero, type VideoSlide } from '@/components/ProductHero/ProductHero';
 import { BuyOverlay } from '@/components/BuyOverlay/BuyOverlay';
 import { PedalSticker } from '@/components/PedalSticker/PedalSticker';
+import { ScrollHint } from '@/components/ScrollHint/ScrollHint';
+import { WheelSnap } from '@/components/WheelSnap/WheelSnap';
 import { Footer } from '@/components/Footer/Footer';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
@@ -14,11 +16,16 @@ import { ORDER_REF_RE } from '@/lib/orderReference';
 import styles from './page.module.css';
 
 const product = PRODUCTS.DROP02;
+// Екран на кожну річ: перший — футболка, під ним лонгслів.
+const screens = product.items!.map((item) => ({
+  item,
+  video: item.slides.find((s): s is VideoSlide => s.kind === 'video')!,
+}));
 
 type SearchParams = Promise<{ paid?: string; ref?: string }>;
 
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
-  preload('/thermo-tee-1.webp', { as: 'image', fetchPriority: 'high' });
+  preload(screens[0].video.poster, { as: 'image', fetchPriority: 'high' });
   const { paid, ref } = await searchParams;
   const thankState = paid === '1' ? 'ok' : paid === '0' ? 'fail' : null;
   const orderRef = ref && ORDER_REF_RE.test(ref) ? ref : undefined;
@@ -39,9 +46,28 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             Футболка «Димна Суміш 2017» і лонгслів «ОБожеМій» — мерч Sasha Chemerov × Димна Суміш
           </h1>
           <Header />
-          <ProductHero product={product} />
-          <BuyOverlay />
-          <PedalSticker />
+          {screens.map(({ item, video }, index) => (
+            <section
+              key={item.key}
+              id={item.anchor}
+              className={styles.screen}
+              aria-labelledby={`${item.anchor}-title`}
+              data-screen
+            >
+              <h2 id={`${item.anchor}-title`} className={styles.srOnly}>
+                {item.title}
+              </h2>
+              <ProductHero item={item.key} video={video} eager={index === 0} />
+              <BuyOverlay item={item} />
+              {index === 0 && (
+                <>
+                  <ScrollHint target={screens[1].item.anchor} label="До лонгсліва" />
+                  <PedalSticker />
+                </>
+              )}
+            </section>
+          ))}
+          <WheelSnap />
           <Footer />
           {thankState && (
             <ThankYou

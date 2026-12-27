@@ -1,34 +1,18 @@
-/* Ті самі правила, що були в app/page.module.css для .fill — медіа товару
-   заповнює простір між хедером і футером. */
+/* Відео заповнює свій екран від краю до краю. */
 .fill {
-  flex: 1;
-  min-height: 100vh;
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
   display: block;
   object-fit: cover;
-  background: var(--bg);
+  background: var(--page-bg);
 }
 
+/* На широкому екрані вертикальне відео видно лише смугою: на 40% згори напис
+   на грудях у перших кадрах лишається над кнопкою. */
 @media (min-width: 768px) {
   .fill {
-    object-position: 50% 25%;
+    object-position: 50% 40%;
   }
-}
-
-/* Плейсхолдер: файлів товару ще немає. */
-.placeholder {
-  flex: 1;
-  min-height: 100vh;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg);
-  border: 2px dashed #c1baac;
-}
-
-.placeholderText {
-  font-size: 28px;
-  letter-spacing: 0.08em;
-  opacity: 0.55;
 }
