@@ -281,6 +281,45 @@
 @keyframes panelIn  { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @keyframes panelOut { from { transform: translateX(0); }    to { transform: translateX(100%); } }
 
+/* ---------- Синя тема: вікно виростає льодом ---------- */
+/* Бурульки стоять за переднім краєм панелі й їдуть разом із нею, а коли вона
+   стала на місце, опиняються поза екраном. Старт далі на їхню довжину, щоб
+   вони не з'являлися стрибком. Зі зменшеним рухом лишається звичайний слайд. */
+@media (prefers-reduced-motion: no-preference) {
+  .panel[data-theme='smoke'] { --ice: clamp(90px, 17vh, 170px); }
+  .panel[data-theme='smoke'][data-state='open'] { animation-name: iceIn; animation-duration: 600ms; }
+  .panel[data-theme='smoke'][data-state='closing'] { animation-name: iceOut; }
+  .panel[data-theme='smoke']::before,
+  .panel[data-theme='smoke']::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: calc(100% - 1px);
+    height: var(--ice);
+    clip-path: var(--ice-up);
+    pointer-events: none;
+  }
+  /* Біла паморозь по контуру: той самий край, висунутий на 3px. */
+  .panel[data-theme='smoke']::before { bottom: calc(100% + 2px); background: #fff; }
+  .panel[data-theme='smoke']::after { background: linear-gradient(to top, var(--ck-bg) 25%, #7f93e6); }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+  .panel[data-theme='smoke'] { --ice: clamp(110px, 13vw, 220px); }
+  .panel[data-theme='smoke'][data-state='open'] { animation-name: iceInSide; }
+  .panel[data-theme='smoke'][data-state='closing'] { animation-name: iceOutSide; }
+  .panel[data-theme='smoke']::before,
+  .panel[data-theme='smoke']::after {
+    left: auto; right: calc(100% - 1px); top: 0; bottom: 0;
+    width: var(--ice); height: auto;
+    clip-path: var(--ice-left);
+  }
+  .panel[data-theme='smoke']::before { right: calc(100% + 2px); }
+  .panel[data-theme='smoke']::after { background: linear-gradient(to left, var(--ck-bg) 25%, #7f93e6); }
+}
+@keyframes iceIn  { from { transform: translateY(calc(100% + var(--ice))); } to { transform: none; } }
+@keyframes iceOut { from { transform: none; } to { transform: translateY(calc(100% + var(--ice))); } }
+@keyframes iceInSide  { from { transform: translateX(calc(100% + var(--ice))); } to { transform: none; } }
+@keyframes iceOutSide { from { transform: none; } to { transform: translateX(calc(100% + var(--ice))); } }
+
 /* Grid 1fr | auto | 1fr — empty left track balances the X on the right,
    so the title sits geometrically centred regardless of its width. */
 .head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
