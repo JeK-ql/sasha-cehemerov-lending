@@ -432,8 +432,30 @@
 .dropItem .block { margin-top: 14px; }
 .dropItem .segLabel { margin-bottom: 8px; }
 /* Фото компактне: на телефоні під ним одразу мають бути видні розміри. */
-.itemPhoto { display: block; width: 100%; max-width: 260px; height: auto;
-  aspect-ratio: 1; object-fit: cover; }
+.carousel { position: relative; width: 100%; max-width: 260px; }
+.carouselTrack {
+  display: flex; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.carouselTrack::-webkit-scrollbar { display: none; }
+.itemPhoto { display: block; flex: 0 0 100%; width: 100%; min-width: 0; height: auto;
+  aspect-ratio: 1; object-fit: cover; scroll-snap-align: start; scroll-snap-stop: always; }
+.carouselDots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.carouselDots span { width: 6px; height: 6px; border-radius: 50%; background: var(--ck-dim); opacity: .45; }
+.carouselDots span[data-active='true'] { background: var(--ck-text); opacity: 1; }
+/* Стрілки — для миші; на телефоні гортають пальцем. */
+.carouselArrow { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .carouselArrow {
+    position: absolute; top: calc(50% - 7px); transform: translateY(-50%);
+    display: grid; place-items: center; width: 40px; height: 40px; padding: 0 0 4px;
+    border: 0; background: rgba(8, 21, 100, 0.8); color: #fff;
+    font: inherit; font-size: 26px; line-height: 1; cursor: pointer;
+  }
+  .carouselArrow[data-side='prev'] { left: 0; }
+  .carouselArrow[data-side='next'] { right: 0; }
+  .carouselArrow:hover { background: #081564; }
+}
 .itemPrice { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
   gap: 2px 8px; margin-top: 6px; font-size: 16px; }
 .itemRegular { font-size: 13px; color: var(--ck-dim); }

@@ -4,20 +4,14 @@ import Image from 'next/image';
 import type { DropItem, Product } from '@/lib/products';
 import { variantKeys } from '@/lib/products';
 import { saleLabel, type VariantPrice } from '@/lib/pricing';
+import { PhotoCarousel } from './PhotoCarousel';
 import styles from './CheckoutModal.module.css';
 
-/** Та сама шапка для однієї речі дропу: фото, назва, матеріал і ціна. */
+/** Та сама шапка для однієї речі дропу: карусель фото, назва, матеріал і ціна. */
 export function ItemSummary({ item, price }: { item: DropItem; price: VariantPrice }) {
-  const cover = item.slides[0];
   return (
     <div className={`${styles.order} ${styles.itemOrder}`}>
-      <Image
-        src={cover.kind === 'image' ? cover.src : cover.poster}
-        alt=""
-        width={260}
-        height={260}
-        className={styles.itemPhoto}
-      />
+      <PhotoCarousel item={item} />
       <div className={styles.orderInfo}>
         <div className={styles.orderName}>{item.title}</div>
         <div className={`${styles.orderMeta} mono`}>
