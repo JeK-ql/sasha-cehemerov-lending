@@ -34,3 +34,30 @@ export function icicleEdge(): [number, number][] {
   }
   return points;
 }
+
+const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
+
+/** Край, що стирчить угору (вікно замовлення на телефоні). */
+export function iceUp(): string {
+  return `polygon(${icicleEdge().map(([x, y]) => `${pct(x)} ${pct(1 - y)}`).join()},100% 100%,0 100%)`;
+}
+
+/** Край, що стирчить ліворуч (вікно замовлення на комп'ютері). */
+export function iceLeft(): string {
+  return `polygon(${icicleEdge().map(([x, y]) => `${pct(1 - y)} ${pct(x)}`).join()},100% 100%,100% 0)`;
+}
+
+/**
+ * Екран, з нижнього краю якого звисають бурульки завдовжки `length` його
+ * висоти; 0 — рівний край. Кількість точок однакова, тож CSS плавно веде одну
+ * форму в іншу. rim — біла паморозь завтовшки 4px уздовж того самого краю.
+ */
+export function iceDown(length: number): { shape: string; rim: string } {
+  const points = icicleEdge().map(([x, y]) => [pct(x), pct(1 - length * (1 - y))]);
+  const edge = points.map(([x, y]) => `${x} ${y}`);
+  const inner = points.map(([x, y]) => `${x} calc(${y} - 4px)`).reverse();
+  return {
+    shape: `polygon(100% 0,0 0,${edge.join()})`,
+    rim: `polygon(${[...edge, ...inner].join()})`,
+  };
+}

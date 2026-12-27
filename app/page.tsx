@@ -1,4 +1,4 @@
-import { ViewTransition } from 'react';
+import { ViewTransition, type CSSProperties } from 'react';
 import { preload } from 'react-dom';
 import { CheckoutProvider } from '@/components/Checkout/CheckoutProvider';
 import { Header } from '@/components/Header/Header';
@@ -10,6 +10,7 @@ import { WheelSnap } from '@/components/WheelSnap/WheelSnap';
 import { Footer } from '@/components/Footer/Footer';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
+import { iceDown } from '@/lib/icicles';
 import { priceList } from '@/lib/pricing';
 import { productLd } from '@/lib/structuredData';
 import { ORDER_REF_RE } from '@/lib/orderReference';
@@ -21,6 +22,16 @@ const screens = product.items!.map((item) => ({
   item,
   video: item.slides.find((s): s is VideoSlide => s.kind === 'video')!,
 }));
+
+// Нижній край першого екрана: рівний, а під час скролу — з бурульками.
+const flat = iceDown(0);
+const ice = iceDown(0.22);
+const ICE = {
+  '--edge-flat': flat.shape,
+  '--edge-ice': ice.shape,
+  '--rim-flat': flat.rim,
+  '--rim-ice': ice.rim,
+} as CSSProperties;
 
 type SearchParams = Promise<{ paid?: string; ref?: string }>;
 
@@ -51,6 +62,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
               key={item.key}
               id={item.anchor}
               className={styles.screen}
+              style={index === 0 ? ICE : undefined}
               aria-labelledby={`${item.anchor}-title`}
               data-screen
             >

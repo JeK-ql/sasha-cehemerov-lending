@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useCheckout } from './CheckoutProvider';
-import { icicleEdge } from '@/lib/icicles';
+import { iceLeft, iceUp } from '@/lib/icicles';
 import { CheckoutForm } from './CheckoutForm';
 import styles from './CheckoutModal.module.css';
 
@@ -11,12 +11,7 @@ import styles from './CheckoutModal.module.css';
 const EXIT_MS = 340;
 
 /* Крижаний край вікна: на телефоні вістрями вгору, на комп'ютері ліворуч. */
-const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
-const edge = icicleEdge();
-const ICE = {
-  '--ice-up': `polygon(${edge.map(([x, y]) => `${pct(x)} ${pct(1 - y)}`).join()},100% 100%,0 100%)`,
-  '--ice-left': `polygon(${edge.map(([x, y]) => `${pct(1 - y)} ${pct(x)}`).join()},100% 100%,100% 0)`,
-} as CSSProperties;
+const ICE = { '--ice-up': iceUp(), '--ice-left': iceLeft() } as CSSProperties;
 
 export function CheckoutModal() {
   const { isOpen, close, product } = useCheckout();

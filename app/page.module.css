@@ -42,6 +42,83 @@ html:has(.page) {
   scroll-snap-align: end;
 }
 
+/* Перехід між екранами: низ першого обростає бурульками й відходить угору, а
+   відео другого вже видно в проміжках між ними. Рух веде сам скрол. Браузер без
+   scroll timelines і зменшений рух лишаються зі звичайним поекранним скролом. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 501px) {
+    .screen { view-timeline: --screen block; }
+    .screen:first-of-type {
+      z-index: 1;
+      animation: iceEdge linear both;
+      animation-timeline: --screen;
+      animation-range: exit 0% exit 100%;
+    }
+    /* Іній, що густішає до вістер, і біла смужка вздовж краю. */
+    .screen:first-of-type::before,
+    .screen:first-of-type::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      animation: iceFrost linear both;
+      animation-timeline: --screen;
+      animation-range: exit 0% exit 100%;
+    }
+    .screen:first-of-type::before {
+      top: 74%;
+      background: linear-gradient(transparent, rgba(223, 232, 255, 0.45) 55%, rgba(255, 255, 255, 0.95));
+    }
+    .screen:first-of-type::after { background: #fff; animation-name: iceRim, iceFrost; }
+
+    /* Відео другого екрана випереджає скрол, щоб під бурульками не було
+       порожньо, і стає на місце разом з екраном. */
+    .screen + .screen { overflow: visible; overflow-x: clip; }
+    .screen + .screen > video {
+      transform-origin: 50% 0;
+      animation: underIce linear both;
+      animation-timeline: --screen;
+      animation-range: entry 0% entry 100%;
+    }
+    .screen + .screen > div {
+      animation: buyIn linear both;
+      animation-timeline: --screen;
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+@keyframes iceEdge {
+  0% { clip-path: var(--edge-flat); }
+  28%, 100% { clip-path: var(--edge-ice); }
+}
+@keyframes iceRim {
+  0% { clip-path: var(--rim-flat); }
+  28%, 100% { clip-path: var(--rim-ice); }
+}
+@keyframes iceFrost {
+  0% { opacity: 0; }
+  20%, 100% { opacity: 1; }
+}
+/* Верх відео йде за кривою (1 - p)³ замість 1 - p. */
+@keyframes underIce {
+  0%   { transform: translateY(0) scale(1.1); }
+  10%  { transform: translateY(-17.1%) scale(1.09); }
+  20%  { transform: translateY(-28.8%) scale(1.08); }
+  30%  { transform: translateY(-35.7%) scale(1.07); }
+  40%  { transform: translateY(-38.4%) scale(1.06); }
+  50%  { transform: translateY(-37.5%) scale(1.05); }
+  60%  { transform: translateY(-33.6%) scale(1.04); }
+  70%  { transform: translateY(-27.3%) scale(1.03); }
+  80%  { transform: translateY(-19.2%) scale(1.02); }
+  90%  { transform: translateY(-9.9%) scale(1.01); }
+  100% { transform: none; }
+}
+@keyframes buyIn {
+  0%, 62% { opacity: 0; }
+  95%, 100% { opacity: 1; }
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
