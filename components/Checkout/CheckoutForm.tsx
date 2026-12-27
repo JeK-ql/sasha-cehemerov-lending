@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react';
 import type { Product } from '@/lib/products';
-import { variantKeys } from '@/lib/products';
 import type { CheckoutFormState } from '@/lib/types';
-import { totalQuantity, emptySizes, restoreDraftSizes } from '@/lib/checkoutSchema';
+import { draftKey } from '@/lib/cart';
 import { validateCheckout } from '@/lib/validateCheckout';
 import styles from './CheckoutModal.module.css';
+import { useCheckout } from './CheckoutProvider';
 import { NovaPoshtaPicker } from './NovaPoshtaPicker';
 import { OtherDeliveryFields } from './OtherDeliveryFields';
 import { ProductSummary } from './ProductSummary';
@@ -14,9 +14,8 @@ import { VariantPicker } from './VariantPicker';
 
 type FieldKey = keyof CheckoutFormState;
 
-// Чернетка розводиться по товарах: інакше форма педалі підхопить розміри
-// футболки. Версія v2 — структура форми змінилась, старі чернетки несумісні.
-const draftKey = (productId: string) => `isus-checkout-draft-v2:${productId}`;
+/** Власний стан форми: контакти й доставка. Кількості тримає кошик. */
+type Contacts = Omit<CheckoutFormState, 'sizes'>;
 
 /** Опитування window.Wayforpay: крок і поріг, після якого це вже не «повільно». */
 const WIDGET_POLL_MS = 200;
@@ -28,9 +27,8 @@ const WIDGET_BLOCKED_MSG =
 const WIDGET_LOADING_MSG = 'Платіжний віджет ще вантажиться - секунду.';
 const PAY_FAILED_MSG = 'Не вдалося почати оплату. Спробуйте ще раз.';
 
-const emptyForm = (product: Product): CheckoutFormState => ({
+const emptyForm = (product: Product): Contacts => ({
   productId: product.id,
-  sizes: emptySizes(product),
   fullName: '',
   phone: '',
   email: '',
@@ -47,26 +45,28 @@ const emptyForm = (product: Product): CheckoutFormState => ({
 });
 
 export function CheckoutForm({ product }: { product: Product }) {
+  const {
+    sizes,
+    changeSize: changeCartSize,
+    clearCart,
+    available,
+    applyAvailability,
+    payable,
+    total,
+    count,
+  } = useCheckout();
   // Ленивий ініт із чернетки. Форма монтується лише на клієнті (модалка до
   // відкриття рендерить null), тож читати localStorage тут безпечно — SSR її
   // не рендерить, розбіжності гідратації немає.
-  const [data, setData] = useState<CheckoutFormState>(() => {
+  const [data, setData] = useState<Contacts>(() => {
     try {
       const raw =
         typeof window !== 'undefined' ? localStorage.getItem(draftKey(product.id)) : null;
       if (raw) {
         const draft = JSON.parse(raw) as Partial<CheckoutFormState>;
-        return {
-          ...emptyForm(product),
-          ...draft,
-          productId: product.id,
-          // Кількості чернетці не довіряємо напряму: набір розмірів міг
-          // змінитися після її збереження, а одноваріантний товар із
-          // {STANDARD: 0} назавжди заблокував би покупця «Товар недоступний».
-          // Розпроданість і далі показує BuyOverlay/applyAvailability —
-          // через `available`, а не через сховану в чернетці кількість.
-          sizes: restoreDraftSizes(product, draft.sizes),
-        };
+        // У чернетках, збережених до появи кошика, ще лежать кількості.
+        delete draft.sizes;
+        return { ...emptyForm(product), ...draft, productId: product.id };
       }
     } catch {
       /* пошкоджена чернетка — стартуємо з чистої форми */
@@ -76,8 +76,6 @@ export function CheckoutForm({ product }: { product: Product }) {
   const [submitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  // null = наявність ще не завантажена (усі розміри доступні до відповіді).
-  const [available, setAvailable] = useState<Record<string, boolean> | null>(null);
   const [stockMsg, setStockMsg] = useState<string | null>(null);
   // Готовність платіжного віджета. Перевірка синхронна, у лінивому ініті:
   // форма монтується вже після кліку по кнопці покупки, тож зазвичай скрипт
@@ -88,38 +86,6 @@ export function CheckoutForm({ product }: { product: Product }) {
   const [widgetBlocked, setWidgetBlocked] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const priceRef = useRef<HTMLSpanElement>(null);
-
-  // Наявність + чистка розпроданих розмірів (у т.ч. відновлених із чернетки).
-  const applyAvailability = (avail: Record<string, boolean>) => {
-    setAvailable(avail);
-    setData((d) => {
-      const sizes = { ...d.sizes };
-      let changed = false;
-      for (const k of variantKeys(product)) {
-        if (!avail[k] && (sizes[k] ?? 0) > 0) {
-          sizes[k] = 0;
-          changed = true;
-        }
-      }
-      return changed ? { ...d, sizes } : d;
-    });
-  };
-
-  // Товару обмежена кількість: питаємо сервер, що ще в наявності.
-  // Помилка запиту не блокує форму — checkout переперевірить резервом.
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/stock?product=${product.id}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((avail: Record<string, boolean> | null) => {
-        if (avail && !cancelled) applyAvailability(avail);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- applyAvailability лише читає product.id (уже в deps) і сталі setState-функції; додавання самої функції ганяло б запит на кожен рендер
-  }, [product.id]);
 
   // Чекаємо на скрипт WayForPay опитуванням, а не подією onLoad: тег <Script>
   // оголошений у кореневому layout, і форма може змонтуватись як до його
@@ -150,20 +116,12 @@ export function CheckoutForm({ product }: { product: Product }) {
     }
   }, [data, product.id]);
 
-  const clearDraft = () => {
-    try {
-      localStorage.removeItem(draftKey(product.id));
-    } catch {
-      /* приватний режим / вимкнене сховище — ігноруємо */
-    }
-  };
-
   const markTouched = (k: FieldKey) =>
     setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
 
   // Single helper: partial-merge into data. Used by every input and by the
   // NovaPoshtaPicker's onChange contract.
-  const patch = (p: Partial<CheckoutFormState>) => setData((d) => ({ ...d, ...p }));
+  const patch = (p: Partial<Contacts>) => setData((d) => ({ ...d, ...p }));
 
   const set = (k: 'fullName' | 'email') => (e: React.ChangeEvent<HTMLInputElement>) =>
     patch({ [k]: e.target.value });
@@ -185,36 +143,22 @@ export function CheckoutForm({ product }: { product: Product }) {
     );
   };
 
-  // Уся арифметика - всередині updater: швидкі повторні тапи не гублять
-  // інкременти і не пробивають сумарний ліміт (stale-closure safe).
   const changeSize = (key: string, delta: 1 | -1) => {
-    let changed = false;
-    setData((d) => {
-      if (delta > 0 && totalQuantity(d.sizes) >= product.maxPerOrder) return d;
-      const current = d.sizes[key] ?? 0;
-      const next = Math.max(0, Math.min(product.maxPerOrder, current + delta));
-      if (next === current) return d;
-      changed = true;
-      return { ...d, sizes: { ...d.sizes, [key]: next } };
-    });
-    if (delta > 0 && changed) {
+    if (changeCartSize(key, delta) && delta > 0) {
       markTouched('sizes');
       pulsePrice();
     }
   };
 
-  const errors = validateCheckout(data);
+  // Замовляється лише доступне: розпродане лишається в кошику, але не тут.
+  const order: CheckoutFormState = { ...data, sizes: payable };
+  const errors = validateCheckout(order);
   const valid = Object.keys(errors).length === 0;
   const visibleError = (k: FieldKey): string | undefined =>
     errors[k] && (touched[k] || submitAttempted) ? errors[k] : undefined;
 
   // Одне місце для платіжних повідомлень під кнопкою.
   const payNotice = !widgetReady && widgetBlocked ? WIDGET_BLOCKED_MSG : payError;
-
-  const totalCount = totalQuantity(data.sizes);
-  // Display only - the authoritative amount that gets signed by the WayForPay
-  // HMAC is recomputed server-side from the sizes record.
-  const total = product.price * totalCount;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -239,11 +183,11 @@ export function CheckoutForm({ product }: { product: Product }) {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(order),
       });
       if (res.status === 409) {
         // Товар розібрали, поки заповнювали форму: оновлюємо наявність,
-        // чистимо розпродані розміри і даємо обрати заново.
+        // розпродане випадає із суми, і покупець обирає заново.
         const body = (await res.json().catch(() => null)) as
           | { availability?: Record<string, boolean> }
           | null;
@@ -264,12 +208,12 @@ export function CheckoutForm({ product }: { product: Product }) {
       new Widget().run(
         params,
         () => {
-          // Оплату прийнято: чистимо чернетку і ведемо на подяку.
-          clearDraft();
+          // Оплату прийнято: чистимо кошик і чернетку, ведемо на подяку.
+          clearCart();
           window.location.assign(`${product.path}?paid=1${ref}`);
         },
         () => {
-          // Відхилено: чернетку лишаємо, щоб можна було спробувати ще раз.
+          // Відхилено: кошик і чернетку лишаємо, щоб можна було спробувати ще раз.
           window.location.assign(`${product.path}?paid=0${ref}`);
         },
         () => {
@@ -287,12 +231,12 @@ export function CheckoutForm({ product }: { product: Product }) {
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
-      <ProductSummary product={product} sizes={data.sizes} />
+      <ProductSummary product={product} sizes={payable} />
 
       {product.showVariantPicker && (
         <VariantPicker
           product={product}
-          sizes={data.sizes}
+          sizes={sizes}
           available={available}
           stockMsg={stockMsg}
           error={visibleError('sizes')}
@@ -406,7 +350,7 @@ export function CheckoutForm({ product }: { product: Product }) {
         >
           {submitting ? 'ЗАЧЕКАЙТЕ…' : !widgetReady ? 'ГОТУЄМО ОПЛАТУ…' : (
             <span ref={priceRef} className={styles.payAmount}>
-              {total} ₴{product.showVariantPicker ? ` (×${totalCount})` : ''}
+              {total} ₴{product.showVariantPicker ? ` (×${count})` : ''}
             </span>
           )}
         </button>

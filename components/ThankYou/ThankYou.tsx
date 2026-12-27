@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useCheckout } from '@/components/Checkout/CheckoutProvider';
+import { paymentVerdict, type PaymentVerdict } from '@/lib/cart';
 import type { CheckoutTheme } from '@/lib/products';
 import styles from './ThankYou.module.css';
 
@@ -19,12 +21,13 @@ const STATUS_INTERVAL_MS = 2000;
 
 export function ThankYou({ state, orderRef, homePath, theme = 'ink' }: Props) {
   const router = useRouter();
+  const { clearCart } = useCheckout();
   const [open, setOpen] = useState(true);
   // Вердикт віджета/редіректу — попередній: 3DS може підтвердитись пізніше.
   // Якщо є номер замовлення — питаємо фактичний статус у нашої бази
   // (її наповнює серверний колбек WayForPay), поки чекаємо — «перевіряємо».
-  const [verdict, setVerdict] = useState<'ok' | 'fail' | 'checking'>(
-    orderRef ? 'checking' : state,
+  const [verdict, setVerdict] = useState<PaymentVerdict>(() =>
+    paymentVerdict(state, orderRef ? 'pending' : null, false),
   );
 
   useEffect(() => {
@@ -43,10 +46,8 @@ export function ThankYou({ state, orderRef, homePath, theme = 'ink' }: Props) {
         /* мережа блимнула — вважаємо pending і пробуємо ще */
       }
       if (cancelled) return;
-      if (status === 'paid') return setVerdict('ok');
-      if (status === 'failed') return setVerdict('fail');
-      if (status === 'unknown') return setVerdict(state); // база мовчить — фолбек
-      if (attempts >= STATUS_ATTEMPTS) return setVerdict(state); // колбек ще летить
+      const next = paymentVerdict(state, status, attempts >= STATUS_ATTEMPTS);
+      if (next !== 'checking') return setVerdict(next);
       timer = setTimeout(check, STATUS_INTERVAL_MS);
     };
     check();
@@ -56,6 +57,12 @@ export function ThankYou({ state, orderRef, homePath, theme = 'ink' }: Props) {
       if (timer) clearTimeout(timer);
     };
   }, [orderRef, state]);
+
+  // Покупець бачить успіх — замовлення оплачене, і кошик не повинен лишити
+  // нагоди заплатити за нього вдруге.
+  useEffect(() => {
+    if (verdict === 'ok') clearCart();
+  }, [verdict, clearCart]);
 
   function close() {
     setOpen(false);
