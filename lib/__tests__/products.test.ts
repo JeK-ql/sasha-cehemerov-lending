@@ -4,16 +4,26 @@ import {
   PRODUCT_IDS,
   getProduct,
   isProductId,
+  itemOfVariant,
   positionName,
   variantKeys,
+  variantTitle,
   DEFAULT_PRODUCT_ID,
 } from '../products';
+import stockVariants from '../../scripts/stock-variants.json';
 
 describe('реєстр товарів', () => {
-  it('містить рівно два товари з унікальними id і шляхами', () => {
-    expect(PRODUCT_IDS).toEqual(['DROP01', 'PEDAL01']);
-    const paths = PRODUCT_IDS.map((id) => PRODUCTS[id].path);
+  it('містить три одиниці продажу, шляхи унікальні серед тих, що в продажу', () => {
+    expect(PRODUCT_IDS).toEqual(['DROP01', 'PEDAL01', 'DROP02']);
+    // DROP01 і DROP02 обидва живуть на головній, але продається лише один.
+    const paths = PRODUCT_IDS.map((id) => PRODUCTS[id]).filter((p) => p.forSale).map((p) => p.path);
     expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it('стару футболку знято з продажу, педаль і новий дроп продаються', () => {
+    expect(PRODUCTS.DROP01.forSale).toBe(false);
+    expect(PRODUCTS.PEDAL01.forSale).toBe(true);
+    expect(PRODUCTS.DROP02.forSale).toBe(true);
   });
 
   it('кожен товар має щонайменше один варіант і додатний ліміт', () => {
@@ -95,6 +105,109 @@ describe('реєстр товарів', () => {
       height: 338,
     });
     expect(PRODUCTS.DROP01.nameImage).toBeUndefined();
+  });
+});
+
+describe('DROP02: футболка й лонгслів в одному кошику', () => {
+  const p = PRODUCTS.DROP02;
+  const [tee, long] = p.items ?? [];
+
+  it('шість варіантів у сталому порядку з мітками розмірів, ліміт 10 на кошик', () => {
+    expect(variantKeys(p)).toEqual(['TEE_M', 'TEE_L', 'TEE_XL', 'LONG_M', 'LONG_L', 'LONG_XL']);
+    expect(p.variants.map((v) => v.label)).toEqual(['M', 'L', 'XL', 'M', 'L', 'XL']);
+    expect(p.maxPerOrder).toBe(10);
+    expect(p.showVariantPicker).toBe(true);
+    expect(p.path).toBe('/');
+    expect(p.currency).toBe('UAH');
+    expect(p.checkoutTheme).toBe('smoke');
+  });
+
+  it('два товари: футболка, під нею лонгслів', () => {
+    expect(p.items).toHaveLength(2);
+    expect(tee).toMatchObject({
+      key: 'tee',
+      anchor: 'futbolka',
+      name: 'Димна Суміш 2017',
+      title: 'Футболка «Димна Суміш 2017»',
+      addLabel: 'Додати футболку',
+      material: 'коттон термохром',
+      warmthNote: 'сіра, від тепла світлішає',
+      variantKeys: ['TEE_M', 'TEE_L', 'TEE_XL'],
+      thumb: '/thermo-tee-1.webp',
+      ogImage: '/og-thermo-tee.jpg',
+    });
+    expect(long).toMatchObject({
+      key: 'long',
+      anchor: 'longsliv',
+      name: 'ОБожеМій',
+      title: 'Лонгслів «ОБожеМій»',
+      addLabel: 'Додати лонгслів',
+      material: 'коттон термохром',
+      warmthNote: 'сірий, від тепла світлішає',
+      variantKeys: ['LONG_M', 'LONG_L', 'LONG_XL'],
+      thumb: '/thermo-long-1.webp',
+      ogImage: '/og-thermo-long.jpg',
+    });
+    expect(p.ogImage).toBe('/og-thermo.jpg');
+  });
+
+  it('порядок кадрів: перше фото, відео, решта фото', () => {
+    expect(tee.slides.map((s) => s.src)).toEqual([
+      '/thermo-tee-1.webp',
+      '/thermo-tee.mp4',
+      '/thermo-tee-2.webp',
+      '/thermo-tee-3.webp',
+      '/thermo-tee-4.webp',
+      '/thermo-tee-5.webp',
+      '/thermo-tee-6.webp',
+    ]);
+    expect(long.slides.map((s) => s.src)).toEqual([
+      '/thermo-long-1.webp',
+      '/thermo-long.mp4',
+      '/thermo-long-2.webp',
+      '/thermo-long-3.webp',
+      '/thermo-long-4.webp',
+      '/thermo-long-5.webp',
+      '/thermo-long-6.webp',
+      '/thermo-long-7.webp',
+    ]);
+    expect(tee.slides[1]).toMatchObject({ kind: 'video', poster: '/thermo-tee-poster.webp' });
+    expect(long.slides[1]).toMatchObject({ kind: 'video', poster: '/thermo-long-poster.webp' });
+  });
+
+  it('кожен кадр має власний опис', () => {
+    const alts = [...tee.slides, ...long.slides].map((s) => s.alt);
+    expect(alts.every((a) => a.trim().length > 0)).toBe(true);
+    expect(new Set(alts).size).toBe(alts.length);
+  });
+
+  it('itemOfVariant знаходить товар за ключем варіанта', () => {
+    expect(itemOfVariant(p, 'TEE_XL')?.key).toBe('tee');
+    expect(itemOfVariant(p, 'LONG_M')?.key).toBe('long');
+    expect(itemOfVariant(p, 'НЕМАЄ')).toBeNull();
+    expect(itemOfVariant(PRODUCTS.PEDAL01, 'STANDARD')).toBeNull();
+  });
+
+  it('назви позицій несуть назву речі, а не технічний ключ', () => {
+    expect(variantTitle(p, 'TEE_L')).toBe('Футболка «Димна Суміш 2017» L');
+    expect(variantTitle(p, 'LONG_XL')).toBe('Лонгслів «ОБожеМій» XL');
+    expect(positionName(p, 'TEE_L')).toBe('Футболка «Димна Суміш 2017» (L)');
+    expect(positionName(p, 'LONG_M')).toBe('Лонгслів «ОБожеМій» (M)');
+  });
+
+  it('variantTitle для товару без items — мітка варіанта', () => {
+    expect(variantTitle(PRODUCTS.DROP01, 'СЕРЕДНІЙ')).toBe('СЕРЕДНІЙ');
+  });
+});
+
+describe('stock-variants.json (порядок чисел для seed:stock)', () => {
+  it('має ті самі товари, ключі, порядок і назви, що й реєстр', () => {
+    const expected = PRODUCT_IDS.map((id) => [
+      id,
+      variantKeys(PRODUCTS[id]).map((key) => [key, variantTitle(PRODUCTS[id], key)]),
+    ]);
+    const actual = Object.entries(stockVariants).map(([id, names]) => [id, Object.entries(names)]);
+    expect(actual).toEqual(expected);
   });
 });
 

@@ -45,6 +45,11 @@ describe('ORDER_REF_RE', () => {
     expect('DROP01-1754200000000ab3z').toMatch(ORDER_REF_RE);
   });
 
+  it('приймає номер нового дропу й розпізнає в ньому DROP02', () => {
+    expect(newOrderReference('DROP02', 1798500000000)).toMatch(ORDER_REF_RE);
+    expect(productIdFromRef('DROP02-1798500000000ab3z')).toBe('DROP02');
+  });
+
   it('відхиляє чужі й підозрілі значення', () => {
     for (const bad of [
       'OTHER-1754200000000',
