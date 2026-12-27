@@ -18,7 +18,7 @@ const product = PRODUCTS.DROP01;
 const POSTER = '/video.jpg';
 
 const title = 'Футболка «too much яром too much долиною» - Саша Чемеров';
-const description = `Чорна оверсайз-футболка: терновий вінок спереду, готичний напис на спині. Пʼять розмірів, ${product.price} ₴, доставка Новою Поштою по Україні.`;
+const description = `Чорна оверсайз-футболка: терновий вінок спереду, готичний напис на спині. ${product.price} ₴, доставка Новою Поштою по Україні.`;
 
 export const metadata: Metadata = {
   title,
