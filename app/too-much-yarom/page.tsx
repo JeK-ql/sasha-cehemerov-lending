@@ -17,15 +17,16 @@ import styles from './yarom.module.css';
 const product = PRODUCTS.DROP01;
 const POSTER = '/video.jpg';
 
-const title = 'too much яром too much долиною - мерч Sasha Chemerov × Димна Суміш';
+const title = 'Футболка «too much яром too much долиною» - Саша Чемеров';
+const description = `Чорна оверсайз-футболка: терновий вінок спереду, готичний напис на спині. Пʼять розмірів, ${product.price} ₴, доставка Новою Поштою по Україні.`;
 
 export const metadata: Metadata = {
   title,
-  description: `Оверсайз-футболка «too much яром too much долиною» - лімітований дроп 01 Sasha Chemerov × Димна Суміш. ${product.price} ₴, доставка Новою Поштою по Україні, оплата карткою через WayForPay.`,
+  description,
   alternates: { canonical: product.path },
   openGraph: {
     title,
-    description: `Лімітований дроп 01. ${product.price} ₴, доставка Новою Поштою по Україні.`,
+    description,
     url: `${SITE_URL}${product.path}`,
     siteName: 'isusneisus.com',
     locale: 'uk_UA',

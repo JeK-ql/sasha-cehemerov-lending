@@ -31,6 +31,7 @@
 ## Product: too much яром too much долиною
 - Name: too much яром too much долиною
 - Type: Oversized t-shirt (unisex)
+- Design: black; crown of thorns on the front, blackletter «too much яром too much долиною» in a thorny frame on the back
 - Price: 2600 UAH
 - SKU: DROP01-OVERSIZE
 - Availability: remaining stock of Drop 01 (2026); available sizes are on the page

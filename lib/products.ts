@@ -170,7 +170,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
     thumb: '/too-much-яром-too-much-долиною.webp',
     ogImage: '/too-much-yarom-dolynoyu.jpg',
     schemaDescription:
-      'Оверсайз-футболка "too much яром too much долиною" — лімітований дроп Sasha Chemerov × Димна Суміш.',
+      'Чорна оверсайз-футболка "too much яром too much долиною": терновий вінок спереду, готичний напис у колючій рамці на спині. Лімітований дроп Sasha Chemerov × Димна Суміш.',
   },
   PEDAL01: {
     id: 'PEDAL01',
