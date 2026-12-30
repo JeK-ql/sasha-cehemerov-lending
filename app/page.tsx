@@ -6,7 +6,6 @@ import { Header } from '@/components/Header/Header';
 import { ProductHero, type VideoSlide } from '@/components/ProductHero/ProductHero';
 import { BuyOverlay } from '@/components/BuyOverlay/BuyOverlay';
 import { PedalSticker } from '@/components/PedalSticker/PedalSticker';
-import { YaromSticker } from '@/components/PedalSticker/YaromSticker';
 import { ScrollHint } from '@/components/ScrollHint/ScrollHint';
 import { WheelSnap } from '@/components/WheelSnap/WheelSnap';
 import { Snow } from '@/components/Snow/Snow';
@@ -112,7 +111,6 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
                   <PedalSticker />
                 </>
               )}
-              {index === 1 && <YaromSticker />}
             </section>
           ))}
           <WheelSnap />
