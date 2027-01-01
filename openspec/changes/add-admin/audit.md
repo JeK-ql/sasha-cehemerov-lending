@@ -1,7 +1,7 @@
 # Pre-apply audit: add-admin
 
 Verdict: PASS
-Artifacts-Hash: 42c59cf39f2be6fd
+Artifacts-Hash: 88e0cfdddccc7877
 
 Audited: 2027-01-01, HEAD c1b6b5d · Auditors: A (claims vs code), B (change vs itself)
 
@@ -36,6 +36,8 @@ Audited: 2027-01-01, HEAD c1b6b5d · Auditors: A (claims vs code), B (change vs 
 ## Re-check after the perspective review
 
 2027-01-01: виправлення 5b звірено з кодом: `updateTag` ставить `pathWasRevalidated`, а `revalidateTag` з профілем ні (`revalidate.js:204-211`); `overscroll-behavior: none` є в `app/globals.css:38`; локальні ключі лежать у `.env`, файлу `.env.local` немає; `already-refunded` має ту саму пораду, що й перше повідомлення (`lib/telegram.ts:118-121`); `cart.mjs` має ціни для обох боків дати (рядки 89-94).
+
+2027-01-01, після рев'ю 2.1: `WAYFORPAY_SECRET_KEY` уже обов'язковий для оплати (`app/api/checkout/route.ts:86`, `app/api/wayforpay-callback/route.ts:43`), тож новий вхід не вимагає нового налаштування. Інтерфейс `createSession`/`verifySession` поза 2.1 ніхто не кличе: 2.2 і 2.3 беруть лише `isLoggedIn`.
 
 ## Auditor disagreements
 

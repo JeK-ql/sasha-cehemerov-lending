@@ -30,3 +30,8 @@ Task 1.2: implemented (b7947b1..45534da), review pending
 Task 1.2: minor (deferred): components/Checkout/ProductSummary.tsx - немає постійного тесту шапки з акцією й без; 3.1 перевіряє обидва стани в браузері
 Task 1.2: note for 3.1: подивитися рядок акції в темах педалі й «too much яром», сума 12000 на кнопці
 Task 1.2: complete (commits b7947b1..45534da, review clean)
+Task 2.1: implemented (9d442a6..1df48c8), review pending
+Task 2.1: review round 1 - Important: підпис cookie лише від пароля дозволяв підбір в обхід паузи (вада плану)
+Ruling: ключ підпису = пароль + WAYFORPAY_SECRET_KEY, без нової змінної - секрет уже є на сервері й довгий - якщо помилка, зміна ключа WayForPay виведе власника з адмінки, він увійде знову
+Ruling: сторонні скрипти layout і закриття адмінки разом із сайтом лишаються - прийнято в design Risks - якщо помилка, потрібен окремий layout
+Ruling: null у порівняннях двійника бази виправляє 2.1 - задачі складу спираються на двійник - якщо помилка, зайві рядки в тестовому помічнику

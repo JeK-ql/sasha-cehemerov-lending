@@ -173,7 +173,7 @@ Run: `npm test`, `npx tsc --noEmit`, `npm run lint` одночасно - expecte
 **Interfaces:**
 - Consumes: `getDb` з `lib/mongo.ts`, `fakeDb` з 1.1
 - Produces:
-  - `lib/adminAuth.ts`: `ADMIN_PATH = '/administration-chemerov-land'`, `ADMIN_COOKIE = 'admin'`, `SESSION_SECONDS = 2592000`, `passwordMatches(input: string, password: string | undefined): boolean`, `createSession(password: string, now: Date): string`, `verifySession(token: string | undefined, password: string | undefined, now: Date): boolean`
+  - `lib/adminAuth.ts`: `ADMIN_PATH = '/administration-chemerov-land'`, `ADMIN_COOKIE = 'admin'`, `SESSION_SECONDS = 2592000`, `passwordMatches(input: string, password: string | undefined): boolean`, `adminPassword(): string | undefined` (`ADMIN_PASSWORD` без пробілів на краях; порожній дає `undefined`), `createSession(password: string, secret: string, now: Date): string`, `verifySession(token: string | undefined, password: string | undefined, secret: string | undefined, now: Date): boolean`. `secret` є значенням `WAYFORPAY_SECRET_KEY`
   - `lib/adminLogin.ts`: `registerAttempt(db: Db, ip: string, now: Date): Promise<boolean>` (false означає паузу), `clearAttempts(db: Db, ip: string): Promise<void>`
   - `actions.ts`: `loginAction(prev: { message: string | null }, formData: FormData): Promise<{ message: string | null }>`
   - `lib/adminSession.ts`: `isLoggedIn(): Promise<boolean>`. Окремий файл, бо її кличе і сторінка, а експорт із файлу `'use server'` став би публічною дією
@@ -183,8 +183,9 @@ Run: `npm test`, `npx tsc --noEmit`, `npm run lint` одночасно - expecte
 - Без чинного cookie сторінка показує лише поле пароля й кнопку «Увійти». Правильний пароль ставить cookie `HttpOnly`, `SameSite=Lax`, `Secure` у production, шлях `ADMIN_PATH`, на 30 днів, і відкриває сторінку. До задач 2.2 і 2.3 на ній є лише заголовок «Адмінка».
 - Неправильний пароль: «Неправильний пароль». Шоста спроба: «Забагато спроб. Спробуй через 15 хвилин», навіть із правильним паролем. База недоступна: «Не вдалося увійти. Спробуй ще раз».
 - Спроба записується атомарно ДО порівняння пароля. Десять одночасних спроб дають не більше 5 порівнянь. Порядок: видалити документ цієї адреси з простроченим `expiresAt`; одним `findOneAndUpdate` з умовою `count < 5` і `upsert` додати 1 й поставити `expiresAt` на 15 хвилин уперед; помилка дубліката ключа (E11000) після одного повтору означає паузу. Тому паузу рахують від п'ятої спроби, а заблоковані її не продовжують. Успішний вхід стирає лічильник. `_id` є хешем адреси, TTL-індекс прибирає старі документи, як у `lib/game.ts`.
-- Порожній або відсутній `ADMIN_PASSWORD`: увійти не можна, `verifySession` завжди `false`, видно «Пароль на сервері ще не заданий», спроба не рахується.
-- Пробіли на краях вписаного пароля відкидаються. Обрив зв'язку дає «Не вдалося увійти. Спробуй ще раз», а не сторінку помилки. Поле має підпис, `autocomplete="current-password"`, помилка озвучується.
+- Порожній або відсутній `ADMIN_PASSWORD`: увійти не можна, `verifySession` завжди `false`, видно «Пароль на сервері ще не заданий», спроба не рахується. Пароль із самих пробілів те саме, що порожній.
+- Ключ підпису cookie виводиться з пароля й `WAYFORPAY_SECRET_KEY` разом. Токен, складений із правильного пароля без секрету, відхиляється. Немає секрету: `verifySession` дає `false`, вхід дає «Не вдалося увійти. Спробуй ще раз», cookie не ставиться.
+- Пробіли на краях вписаного пароля відкидаються. Обрив зв'язку дає «Не вдалося увійти. Спробуй ще раз», а не сторінку помилки. Поле має підпис, `autocomplete="current-password"`, помилка озвучується й прив'язана до поля через `aria-describedby`.
 - Токен містить строк дії й HMAC-SHA256. Змінений строк, чужий підпис, сміття, прострочений токен або інший пароль дають `false`, без винятку. Порівняння за сталий час.
 - Сторінка має `noindex, nofollow` і власний canonical, її немає в `sitemap.ts` і `robots.ts`. Заголовок вкладки «Адмінка», картинки й опису магазину в метаданих немає. Яйце гри сховане через `<main data-admin>` і `:global(html:has([data-admin])) .stage` у `GameEgg.module.css`, і на вході, і після нього. Не `data-page`: він вмикає стару світлу тему.
 
