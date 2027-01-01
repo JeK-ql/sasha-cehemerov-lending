@@ -35,3 +35,8 @@ Task 2.1: review round 1 - Important: підпис cookie лише від пар
 Ruling: ключ підпису = пароль + WAYFORPAY_SECRET_KEY, без нової змінної - секрет уже є на сервері й довгий - якщо помилка, зміна ключа WayForPay виведе власника з адмінки, він увійде знову
 Ruling: сторонні скрипти layout і закриття адмінки разом із сайтом лишаються - прийнято в design Risks - якщо помилка, потрібен окремий layout
 Ruling: null у порівняннях двійника бази виправляє 2.1 - задачі складу спираються на двійник - якщо помилка, зайві рядки в тестовому помічнику
+Task 2.1: fix round 1 implemented (452160a..e4704f4), re-review pending
+Task 2.1: minor (deferred to 3.1): README, рядок ADMIN_PASSWORD - вхід потребує й WAYFORPAY_SECRET_KEY, його зміна виводить з адмінки
+Task 2.1: minor (deferred to 3.1): fakeMongo.ts `difference` - MongoDB порівнює й рядки; виняток або точніший коментар
+Task 2.1: note for 3.1: повторити вхід у браузері після виправлення підпису
+Task 2.1: complete (commits 9d442a6..e4704f4, review clean after 1 fix round)
