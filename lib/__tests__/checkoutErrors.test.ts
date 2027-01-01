@@ -7,23 +7,17 @@ const { DROP01, DROP02, PEDAL01 } = PRODUCTS;
 const FAILED = { text: 'Не вдалося почати оплату. Спробуйте ще раз.' };
 
 describe('checkoutErrorMessage: ціна змінилася', () => {
-  it('сума зросла — кажемо, що знижка завершилася, і віддаємо нові ціни', () => {
-    expect(checkoutErrorMessage(DROP02, PRICE_CHANGED_409, 5500)).toEqual({
-      text: 'Знижка завершилася. Нова сума: 5800 грн',
+  it('називає нову суму, не згадуючи знижку, і віддає нові ціни', () => {
+    expect(checkoutErrorMessage(DROP02, PRICE_CHANGED_409)).toEqual({
+      text: 'Ціна змінилася. Нова сума: 5800 грн',
       prices: PRICE_CHANGED_409.prices,
     });
-  });
-
-  it('сума поменшала — про кінець знижки не пишемо', () => {
-    expect(checkoutErrorMessage(DROP02, PRICE_CHANGED_409, 6000).text).toBe(
-      'Ціна змінилася. Нова сума: 5800 грн',
-    );
   });
 });
 
 describe('checkoutErrorMessage: не вистачає на складі', () => {
   it('називає річ і розмір', () => {
-    expect(checkoutErrorMessage(DROP02, OUT_OF_STOCK_409, 9000)).toEqual({
+    expect(checkoutErrorMessage(DROP02, OUT_OF_STOCK_409)).toEqual({
       text: 'Лонгслів «ОБожеМій» L: такої кількості вже немає. Зменште кількість або приберіть річ. Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин',
       availability: OUT_OF_STOCK_409.availability,
       missing: ['LONG_L'],
@@ -32,7 +26,7 @@ describe('checkoutErrorMessage: не вистачає на складі', () => 
 
   it('дві речі — кожна своїм рядком', () => {
     const body = { ...OUT_OF_STOCK_409, missing: ['TEE_M', 'LONG_L'] };
-    const reply = checkoutErrorMessage(DROP02, body, 5500);
+    const reply = checkoutErrorMessage(DROP02, body);
     expect(reply.text).toBe(
       'Футболка «Димна Суміш 2017» M: такої кількості вже немає. Зменште кількість або приберіть річ. Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин\n' +
         'Лонгслів «ОБожеМій» L: такої кількості вже немає. Зменште кількість або приберіть річ. Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин',
@@ -43,7 +37,7 @@ describe('checkoutErrorMessage: не вистачає на складі', () => 
   it('розмір розпродано повністю — наявність іде далі разом із назвою', () => {
     const availability = { ...OUT_OF_STOCK_409.availability, TEE_XL: false };
     expect(
-      checkoutErrorMessage(DROP02, { error: 'out-of-stock', availability, missing: ['TEE_XL'] }, 2500),
+      checkoutErrorMessage(DROP02, { error: 'out-of-stock', availability, missing: ['TEE_XL'] }),
     ).toEqual({
       text: 'Футболка «Димна Суміш 2017» XL: такої кількості вже немає. Зменште кількість або приберіть річ. Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин',
       availability,
@@ -53,7 +47,7 @@ describe('checkoutErrorMessage: не вистачає на складі', () => 
 
   it('missing порожній (склад повернувся між двома читаннями) — загальний текст', () => {
     const body = { ...OUT_OF_STOCK_409, missing: [] };
-    expect(checkoutErrorMessage(DROP02, body, 2500)).toEqual({
+    expect(checkoutErrorMessage(DROP02, body)).toEqual({
       text: 'Речі щойно розібрали. Перевірте кошик і спробуйте ще раз.',
       availability: OUT_OF_STOCK_409.availability,
       missing: [],
@@ -63,7 +57,7 @@ describe('checkoutErrorMessage: не вистачає на складі', () => 
   it('футболка «too much яром»: називає розмір, якого не вистачило', () => {
     const availability = { МАЛЕНЬКИЙ: false, СЕРЕДНІЙ: false, ВЕЛИКИЙ: false, МАШИНА: true };
     const body = { error: 'out-of-stock', availability, missing: ['МАШИНА'] };
-    expect(checkoutErrorMessage(DROP01, body, 7800)).toEqual({
+    expect(checkoutErrorMessage(DROP01, body)).toEqual({
       text: 'МАШИНА: такої кількості вже немає. Зменште кількість або приберіть річ. Якщо ви щойно скасували оплату, річ звільниться протягом 10 хвилин',
       availability,
       missing: ['МАШИНА'],
@@ -72,7 +66,7 @@ describe('checkoutErrorMessage: не вистачає на складі', () => 
 
   it('педаль: той самий текст, що й раніше, без поради про кількість', () => {
     const body = { error: 'out-of-stock', availability: { STANDARD: false }, missing: ['STANDARD'] };
-    expect(checkoutErrorMessage(PEDAL01, body, 13000)).toEqual({
+    expect(checkoutErrorMessage(PEDAL01, body)).toEqual({
       text: 'На жаль, товар щойно розібрали. Оновили наявність.',
       availability: { STANDARD: false },
     });
@@ -95,6 +89,6 @@ describe('checkoutErrorMessage: невідома або пошкоджена в�
     ['availability не прапорці', { ...OUT_OF_STOCK_409, availability: { TEE_M: 'no' } }],
     ['missing не список', { ...OUT_OF_STOCK_409, missing: 'LONG_L' }],
   ])('%s', (_name, body) => {
-    expect(checkoutErrorMessage(DROP02, body, 5500)).toEqual(FAILED);
+    expect(checkoutErrorMessage(DROP02, body)).toEqual(FAILED);
   });
 });

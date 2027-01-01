@@ -1,37 +1,54 @@
 /**
- * Єдине місце, де вирішується, скільки зараз коштує варіант і до якої дати.
- * Знижка вмикається й вимикається за часом сама: ручний перемикач довелося б
- * чіпати опівночі 1 січня.
+ * Єдине місце, де вирішується, скільки зараз коштує варіант. Ціни й перемикач
+ * акції приходять із бази, дат в акції немає: її вмикає й вимикає власник.
+ * Файл іде і в браузер, тому тут нічого серверного.
  */
-import type { Product } from './products';
+import { priceUnits, type PriceUnit, type Product } from './products';
 
 export interface VariantPrice {
   regular: number;
   /** Скільки брати зараз. */
   current: number;
-  /** null — зараз знижки немає. */
-  sale: { startsAt: string; endsAt: string } | null;
 }
 
 export type PriceList = Record<string, VariantPrice>;
 
-export function priceList(product: Product, now: Date): PriceList {
-  const time = now.getTime();
+/** Ціна однієї одиниці (priceUnits), як її задано в базі. */
+export interface StoredPrice {
+  regular: number;
+  salePrice: number | null;
+  saleOn: boolean;
+}
+
+export type StoredPrices = Record<string, StoredPrice>;
+
+const isAmount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1;
+
+/**
+ * Чинні налаштування одиниці. Документ із бази не довіряється: зіпсоване поле
+ * не має ні зламати сторінку, ні ввімкнути акцію.
+ */
+export function unitPrice(unit: PriceUnit, stored: StoredPrices): StoredPrice {
+  const doc = stored[unit.id];
+  if (!doc) return { regular: unit.regular, salePrice: unit.salePrice, saleOn: false };
+  const regular = isAmount(doc.regular) ? doc.regular : unit.regular;
+  const salePrice = isAmount(doc.salePrice) ? doc.salePrice : null;
+  const saleOn = doc.saleOn === true && salePrice !== null && salePrice < regular;
+  return { regular, salePrice, saleOn };
+}
+
+export function priceList(product: Product, stored: StoredPrices): PriceList {
   return Object.fromEntries(
-    product.variants.map((v) => {
-      const regular = v.price ?? product.price;
-      const sale =
-        v.sale && Date.parse(v.sale.startsAt) <= time && time < Date.parse(v.sale.endsAt)
-          ? v.sale
-          : null;
-      const price: VariantPrice = {
-        regular,
-        current: sale ? sale.price : regular,
-        sale: sale ? { startsAt: sale.startsAt, endsAt: sale.endsAt } : null,
-      };
-      return [v.key, price];
+    priceUnits(product).flatMap((unit) => {
+      const { regular, salePrice, saleOn } = unitPrice(unit, stored);
+      const price: VariantPrice = { regular, current: saleOn ? salePrice! : regular };
+      return unit.variantKeys.map((key) => [key, price] as const);
     }),
   );
+}
+
+export function isOnSale(price: VariantPrice): boolean {
+  return price.current < price.regular;
 }
 
 /** Чи ті самі ціни. Прайс із сервера щоразу новий обʼєкт, тому порівнюється вміст. */
@@ -44,31 +61,4 @@ export function cartTotal(prices: PriceList, sizes: Record<string, number>): num
     (sum, [key, n]) => sum + (n ? n * prices[key].current : 0),
     0,
   );
-}
-
-/**
- * РРРР-ММ-ДД за Києвом. Пояс заданий явно: інакше на сервері (UTC) і в
- * покупця та сама мить давала б різні дати.
- */
-function kyivDate(ms: number): string {
-  const parts = new Intl.DateTimeFormat('uk-UA', {
-    // Той самий пояс, що Europe/Kyiv: старі браузери не знають нового id і кидають RangeError.
-    timeZone: 'Europe/Kiev',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(ms);
-  const t = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return `${t.year}-${t.month}-${t.day}`;
-}
-
-/** Останній день знижки: endsAt — це вже перша мить без неї. */
-export function saleLastDay(endsAt: string): string {
-  return kyivDate(Date.parse(endsAt) - 1);
-}
-
-/** «знижка 27.12–31.12» */
-export function saleLabel(sale: { startsAt: string; endsAt: string }): string {
-  const dayMonth = (date: string) => `${date.slice(8)}.${date.slice(5, 7)}`;
-  return `знижка ${dayMonth(kyivDate(Date.parse(sale.startsAt)))}–${dayMonth(saleLastDay(sale.endsAt))}`;
 }

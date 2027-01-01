@@ -9,7 +9,7 @@ import { PedalBuy } from '@/components/PedalBuy/PedalBuy';
 import { PedalFooter } from '@/components/Footer/PedalFooter';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
-import { priceList } from '@/lib/pricing';
+import { shopPrices } from '@/lib/prices';
 import { productLd } from '@/lib/structuredData';
 import { ORDER_REF_RE } from '@/lib/orderReference';
 import { SITE_URL } from '@/lib/config';
@@ -103,7 +103,7 @@ export default async function PedalPage({ searchParams }: { searchParams: Search
   const liveProduct = withPedalRemaining(product, await remainingPedals());
 
   return (
-    <CheckoutProvider product={liveProduct} prices={priceList(liveProduct, new Date())}>
+    <CheckoutProvider product={liveProduct} prices={await shopPrices(liveProduct)}>
       {/* Перехід «зін-флаєр» (див. globals.css): сторінка-зін заїжджає знизу
           поверх головної і так само падає вниз на зворотному шляху. Для решти
           навігацій (browser back, /offer) default="none" вимикає анімацію. */}

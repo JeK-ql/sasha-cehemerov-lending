@@ -41,21 +41,14 @@ const isPriceList = (product: Product, v: unknown): v is PriceList =>
 const isFlags = (v: unknown): v is Record<string, boolean> =>
   isObject(v) && Object.values(v).every((flag) => typeof flag === 'boolean');
 
-/** seenAmount — сума, яку покупець бачив, коли тиснув оплату. */
-export function checkoutErrorMessage(
-  product: Product,
-  body: unknown,
-  seenAmount: number,
-): CheckoutError {
+export function checkoutErrorMessage(product: Product, body: unknown): CheckoutError {
   const failed = { text: PAY_FAILED_MSG };
   if (!isObject(body)) return failed;
 
   if (body.error === 'price-changed') {
     const { amount, prices } = body;
     if (typeof amount !== 'number' || !isPriceList(product, prices)) return failed;
-    // Дорожче, ніж бачив покупець, стає лише коли скінчилась знижка.
-    const reason = amount > seenAmount ? 'Знижка завершилася' : 'Ціна змінилася';
-    return { text: `${reason}. Нова сума: ${amount} грн`, prices };
+    return { text: `Ціна змінилася. Нова сума: ${amount} грн`, prices };
   }
 
   if (body.error === 'out-of-stock') {

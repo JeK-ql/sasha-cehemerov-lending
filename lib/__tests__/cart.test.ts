@@ -16,7 +16,10 @@ import { PRODUCTS } from '../products';
 const DROP = PRODUCTS.DROP02;
 const PEDAL = PRODUCTS.PEDAL01;
 const EMPTY = { TEE_M: 0, TEE_L: 0, TEE_XL: 0, LONG_M: 0, LONG_L: 0, LONG_XL: 0 };
-const DURING_SALE = priceList(DROP, new Date('2026-12-29T12:00:00+02:00'));
+const DURING_SALE = priceList(DROP, {
+  'DROP02-TEE': { regular: 2600, salePrice: 2500, saleOn: true },
+  'DROP02-LONG': { regular: 3200, salePrice: 3000, saleOn: true },
+});
 
 /** n натискань поспіль: кожне бачить результат попереднього, як в updater. */
 const clicks = (sizes: Record<string, number>, key: string, n: number) =>

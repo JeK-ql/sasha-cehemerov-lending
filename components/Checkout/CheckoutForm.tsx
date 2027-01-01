@@ -281,11 +281,7 @@ export function CheckoutForm({ product }: { product: Product }) {
       if (res.status === 409) {
         // Ціна чи склад змінилися, поки заповнювали форму: беремо нові з
         // відповіді й кажемо про це біля кнопки. Оплата не починається.
-        const reply = checkoutErrorMessage(
-          product,
-          await res.json().catch(() => null),
-          shown.total,
-        );
+        const reply = checkoutErrorMessage(product, await res.json().catch(() => null));
         if (reply.prices) setPrices(reply.prices);
         if (reply.availability) applyAvailability(reply.availability);
         setNotice({

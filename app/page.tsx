@@ -13,7 +13,7 @@ import { Footer } from '@/components/Footer/Footer';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
 import { iceDown } from '@/lib/icicles';
-import { priceList, saleLabel } from '@/lib/pricing';
+import { shopPrices } from '@/lib/prices';
 import { dropItemLd } from '@/lib/structuredData';
 import { SITE_URL } from '@/lib/config';
 import { ORDER_REF_RE } from '@/lib/orderReference';
@@ -40,15 +40,13 @@ const ICE = {
 const SNOW_UNTIL = Date.parse('2027-01-16T00:00:00+02:00');
 
 /**
- * Функція, а не обʼєкт metadata: сторінка рендериться під час запиту (читає
- * searchParams), тож і опис з ціною щоразу новий — після кінця знижки в ньому
- * не лишиться стара. Заголовок приходить із layout.
+ * Функція, а не обʼєкт metadata: ціни в описі — чинні, з бази, тож після зміни
+ * в ньому не лишиться стара. Заголовок приходить із layout.
  */
-export function generateMetadata(): Metadata {
-  const prices = priceList(product, new Date());
+export async function generateMetadata(): Promise<Metadata> {
+  const prices = await shopPrices(product);
   const [tee, long] = product.items!.map((item) => prices[item.variantKeys[0]]);
-  const sale = tee.sale ? ` (${saleLabel(tee.sale)})` : '';
-  const description = `${product.schemaDescription} Футболка ${tee.current} грн, лонгслів ${long.current} грн${sale}. Доставка Новою Поштою по Україні, оплата карткою через WayForPay.`;
+  const description = `${product.schemaDescription} Футболка ${tee.current} грн, лонгслів ${long.current} грн. Доставка Новою Поштою по Україні, оплата карткою через WayForPay.`;
 
   return {
     description,
@@ -73,7 +71,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const thankState = paid === '1' ? 'ok' : paid === '0' ? 'fail' : null;
   const orderRef = ref && ORDER_REF_RE.test(ref) ? ref : undefined;
   const now = new Date();
-  const prices = priceList(product, now);
+  const prices = await shopPrices(product);
 
   return (
     <CheckoutProvider product={product} prices={prices}>

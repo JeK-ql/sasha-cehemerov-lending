@@ -8,7 +8,7 @@ import { PedalStickerFixed } from '@/components/PedalSticker/PedalStickerFixed';
 import { Footer } from '@/components/Footer/Footer';
 import { ThankYou } from '@/components/ThankYou/ThankYou';
 import { PRODUCTS } from '@/lib/products';
-import { priceList } from '@/lib/pricing';
+import { shopPrices } from '@/lib/prices';
 import { productLd } from '@/lib/structuredData';
 import { ORDER_REF_RE } from '@/lib/orderReference';
 import { SITE_URL } from '@/lib/config';
@@ -49,7 +49,7 @@ export default async function YaromPage({ searchParams }: { searchParams: Search
   const orderRef = ref && ORDER_REF_RE.test(ref) ? ref : undefined;
 
   return (
-    <CheckoutProvider product={product} prices={priceList(product, new Date())}>
+    <CheckoutProvider product={product} prices={await shopPrices(product)}>
       {/* Перехід «зін-флаєр» (див. globals.css): з головної сторінка заїжджає
           знизу, а коли звідси відкривають педаль, лишається під нею. */}
       <ViewTransition

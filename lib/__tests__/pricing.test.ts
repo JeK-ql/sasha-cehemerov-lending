@@ -1,91 +1,125 @@
 import { describe, it, expect } from 'vitest';
-import { cartTotal, priceList, saleLabel, saleLastDay, samePrices } from '../pricing';
-import { PRODUCTS } from '../products';
+import { cartTotal, isOnSale, priceList, samePrices, unitPrice, type StoredPrices } from '../pricing';
+import { priceUnits, PRODUCTS } from '../products';
 
-const SALE = { startsAt: '2026-12-27T00:00:00+02:00', endsAt: '2027-01-01T00:00:00+02:00' };
-const LAST_SECOND = new Date('2026-12-31T23:59:59+02:00');
-const AFTER = new Date('2027-01-01T00:00:00+02:00');
+const { DROP01, DROP02, PEDAL01 } = PRODUCTS;
+const [TEE_UNIT, LONG_UNIT] = priceUnits(DROP02);
+
+const LONG_SALE: StoredPrices = {
+  'DROP02-LONG': { regular: 3200, salePrice: 3000, saleOn: true },
+};
+const DROP_SALE: StoredPrices = {
+  'DROP02-TEE': { regular: 2600, salePrice: 2500, saleOn: true },
+  ...LONG_SALE,
+};
 
 // Дві футболки й один лонгслів — кошик, на якому видно, що кожна річ
 // рахується за своєю ціною.
 const MIXED = { TEE_M: 1, TEE_L: 1, TEE_XL: 0, LONG_M: 0, LONG_L: 0, LONG_XL: 1 };
 
-describe('priceList: межі знижки', () => {
-  it('в останню секунду 31.12 за Києвом футболка 2500, лонгслів 3000', () => {
-    const prices = priceList(PRODUCTS.DROP02, LAST_SECOND);
+/** Документ футболки з бази, яким він може прийти: типи ніхто не гарантує. */
+const teeDoc = (fields: Record<string, unknown>) =>
+  ({ 'DROP02-TEE': { regular: 2600, salePrice: 2500, saleOn: true, ...fields } }) as StoredPrices;
+
+describe('priceList: без документів у базі', () => {
+  it('футболка 2600, лонгслів 3200, акції немає', () => {
+    const prices = priceList(DROP02, {});
     for (const key of ['TEE_M', 'TEE_L', 'TEE_XL']) {
-      expect(prices[key]).toEqual({ regular: 2600, current: 2500, sale: SALE });
+      expect(prices[key]).toEqual({ regular: 2600, current: 2600 });
     }
     for (const key of ['LONG_M', 'LONG_L', 'LONG_XL']) {
-      expect(prices[key]).toEqual({ regular: 3200, current: 3000, sale: SALE });
+      expect(prices[key]).toEqual({ regular: 3200, current: 3200 });
     }
   });
 
-  it('рівно опівночі 01.01 діють 2600 і 3200 без знижки', () => {
-    const prices = priceList(PRODUCTS.DROP02, AFTER);
-    expect(prices.TEE_M).toEqual({ regular: 2600, current: 2600, sale: null });
-    expect(prices.LONG_M).toEqual({ regular: 3200, current: 3200, sale: null });
+  it('«too much яром» 2600, педаль 13000', () => {
+    expect(priceList(DROP01, {})['МАШИНА']).toEqual({ regular: 2600, current: 2600 });
+    expect(priceList(PEDAL01, {})).toEqual({ STANDARD: { regular: 13000, current: 13000 } });
   });
 
-  it('знижка вмикається рівно в startsAt, а до того ціна звичайна', () => {
-    const before = priceList(PRODUCTS.DROP02, new Date('2026-12-26T23:59:59+02:00'));
-    expect(before.TEE_M).toEqual({ regular: 2600, current: 2600, sale: null });
-
-    const start = priceList(PRODUCTS.DROP02, new Date('2026-12-27T00:00:00+02:00'));
-    expect(start.TEE_M.current).toBe(2500);
+  it('unitPrice віддає початкову акційну ціну з вимкненою акцією', () => {
+    expect(unitPrice(TEE_UNIT, {})).toEqual({ regular: 2600, salePrice: 2500, saleOn: false });
+    expect(unitPrice(LONG_UNIT, {})).toEqual({ regular: 3200, salePrice: 3000, saleOn: false });
   });
+});
 
-  it('педаль коштує 13000 без знижки в будь-який час', () => {
-    for (const now of [new Date('2026-12-27T12:00:00+02:00'), LAST_SECOND, AFTER]) {
-      expect(priceList(PRODUCTS.PEDAL01, now)).toEqual({
-        STANDARD: { regular: 13000, current: 13000, sale: null },
-      });
+describe('priceList: ціни з бази', () => {
+  it('акція на лонгслів: усі три розміри 3000 замість 3200, футболка лишається 2600', () => {
+    const prices = priceList(DROP02, LONG_SALE);
+    for (const key of ['LONG_M', 'LONG_L', 'LONG_XL']) {
+      expect(prices[key]).toEqual({ regular: 3200, current: 3000 });
+    }
+    for (const key of ['TEE_M', 'TEE_L', 'TEE_XL']) {
+      expect(prices[key]).toEqual({ regular: 2600, current: 2600 });
     }
   });
 
-  it('варіант без власної ціни бере ціну товару', () => {
-    expect(priceList(PRODUCTS.DROP01, LAST_SECOND)['МАШИНА']).toEqual({
-      regular: 2600,
-      current: 2600,
-      sale: null,
-    });
+  it('вимкнена акція лишає звичайну ціну з бази', () => {
+    const stored = teeDoc({ regular: 2800, saleOn: false });
+    expect(priceList(DROP02, stored).TEE_M).toEqual({ regular: 2800, current: 2800 });
+    expect(unitPrice(TEE_UNIT, stored)).toEqual({ regular: 2800, salePrice: 2500, saleOn: false });
+  });
+
+  it('«too much яром» і педаль беруть свої документи', () => {
+    const stored: StoredPrices = {
+      'DROP01-OVERSIZE': { regular: 2700, salePrice: 2400, saleOn: true },
+      'PEDAL01-DYMNA-SUMISH': { regular: 14000, salePrice: null, saleOn: false },
+    };
+    expect(priceList(DROP01, stored)['МАЛЕНЬКИЙ']).toEqual({ regular: 2700, current: 2400 });
+    expect(priceList(PEDAL01, stored)).toEqual({ STANDARD: { regular: 14000, current: 14000 } });
+  });
+});
+
+describe('priceList: зіпсований документ', () => {
+  it.each([0, -5, 2700.5, '2700', null, undefined])(
+    'звичайна ціна %j — береться ціна з реєстру',
+    (regular) => {
+      const stored = teeDoc({ regular, saleOn: false });
+      expect(priceList(DROP02, stored).TEE_M).toEqual({ regular: 2600, current: 2600 });
+    },
+  );
+
+  it.each([0, -5, 2999.5, '2500', null, undefined, 2600, 3000])(
+    'акційна ціна %j — акція не діє',
+    (salePrice) => {
+      const stored = teeDoc({ salePrice });
+      expect(priceList(DROP02, stored).TEE_M).toEqual({ regular: 2600, current: 2600 });
+      expect(unitPrice(TEE_UNIT, stored).saleOn).toBe(false);
+    },
+  );
+
+  it.each(['true', 1, undefined])('saleOn: %j — акція не діє', (saleOn) => {
+    expect(priceList(DROP02, teeDoc({ saleOn })).TEE_M).toEqual({ regular: 2600, current: 2600 });
+  });
+});
+
+describe('isOnSale', () => {
+  it('є лише там, де брати треба менше за звичайну', () => {
+    expect(isOnSale({ regular: 3200, current: 3000 })).toBe(true);
+    expect(isOnSale({ regular: 3200, current: 3200 })).toBe(false);
   });
 });
 
 describe('cartTotal', () => {
-  it('змішаний кошик під час знижки — 8000', () => {
-    expect(cartTotal(priceList(PRODUCTS.DROP02, LAST_SECOND), MIXED)).toBe(8000);
+  it('змішаний кошик з акцією — 8000', () => {
+    expect(cartTotal(priceList(DROP02, DROP_SALE), MIXED)).toBe(8000);
   });
 
-  it('той самий кошик після знижки — 8400', () => {
-    expect(cartTotal(priceList(PRODUCTS.DROP02, AFTER), MIXED)).toBe(8400);
+  it('той самий кошик без акції — 8400', () => {
+    expect(cartTotal(priceList(DROP02, {}), MIXED)).toBe(8400);
   });
 
   it('кількість множиться на ціну своєї позиції', () => {
-    expect(cartTotal(priceList(PRODUCTS.DROP02, AFTER), { TEE_XL: 3, LONG_M: 2 })).toBe(14200);
-  });
-});
-
-// Ці два тести ганяються ще й з TZ=UTC та TZ=Europe/Kyiv: дата не має
-// залежати від пояса машини.
-describe('дати знижки за Києвом', () => {
-  it('підпис показує перший і останній день включно', () => {
-    expect(saleLabel(SALE)).toBe('знижка 27.12–31.12');
-  });
-
-  it('останній день — доба перед endsAt, а не доба самого endsAt', () => {
-    expect(saleLastDay('2027-01-01T00:00:00+02:00')).toBe('2026-12-31');
+    expect(cartTotal(priceList(DROP02, {}), { TEE_XL: 3, LONG_M: 2 })).toBe(14200);
   });
 });
 
 describe('samePrices', () => {
   it('новий обʼєкт із тими самими цінами — те саме', () => {
-    expect(samePrices(priceList(PRODUCTS.DROP02, AFTER), priceList(PRODUCTS.DROP02, AFTER))).toBe(true);
+    expect(samePrices(priceList(DROP02, {}), priceList(DROP02, {}))).toBe(true);
   });
 
-  it('кінець знижки — інші ціни', () => {
-    expect(
-      samePrices(priceList(PRODUCTS.DROP02, LAST_SECOND), priceList(PRODUCTS.DROP02, AFTER)),
-    ).toBe(false);
+  it('увімкнена акція — інші ціни', () => {
+    expect(samePrices(priceList(DROP02, DROP_SALE), priceList(DROP02, {}))).toBe(false);
   });
 });

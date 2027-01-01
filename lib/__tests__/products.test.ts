@@ -8,6 +8,7 @@ import {
   isProductId,
   itemOfVariant,
   positionName,
+  priceUnits,
   variantKeys,
   variantTitle,
   DEFAULT_PRODUCT_ID,
@@ -214,6 +215,48 @@ describe('DROP02: футболка й лонгслів в одному коши�
 
   it('variantTitle для товару без items — мітка варіанта', () => {
     expect(variantTitle(PRODUCTS.DROP01, 'СЕРЕДНІЙ')).toBe('СЕРЕДНІЙ');
+  });
+});
+
+describe('priceUnits: чому задають ціну разом', () => {
+  it('у дропу — кожна річ зі своєю початковою ціною', () => {
+    expect(priceUnits(PRODUCTS.DROP02)).toEqual([
+      {
+        id: 'DROP02-TEE',
+        title: 'Футболка «Димна Суміш 2017»',
+        variantKeys: ['TEE_M', 'TEE_L', 'TEE_XL'],
+        regular: 2600,
+        salePrice: 2500,
+      },
+      {
+        id: 'DROP02-LONG',
+        title: 'Лонгслів «ОБожеМій»',
+        variantKeys: ['LONG_M', 'LONG_L', 'LONG_XL'],
+        regular: 3200,
+        salePrice: 3000,
+      },
+    ]);
+  });
+
+  it('товар без поділу на речі — одна одиниця без акційної ціни', () => {
+    expect(priceUnits(PRODUCTS.DROP01)).toEqual([
+      {
+        id: 'DROP01-OVERSIZE',
+        title: 'Футболка - too much яром too much долиною',
+        variantKeys: ['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'СЕРЕДНІЙ ЛОНГ', 'ВЕЛИКИЙ', 'МАШИНА'],
+        regular: 2600,
+        salePrice: null,
+      },
+    ]);
+    expect(priceUnits(PRODUCTS.PEDAL01)).toEqual([
+      {
+        id: 'PEDAL01-DYMNA-SUMISH',
+        title: 'Педаль Kosko FX × Саша Чемеров - Димна Суміш',
+        variantKeys: ['STANDARD'],
+        regular: 13000,
+        salePrice: null,
+      },
+    ]);
   });
 });
 

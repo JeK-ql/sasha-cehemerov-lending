@@ -1,27 +1,21 @@
 /**
- * Реєстр товарів. Єдине джерело правди про назви, ціни й варіанти.
+ * Реєстр товарів. Єдине джерело правди про назви й варіанти.
  *
- * Ціна свідомо живе в коді, а не в базі: її неможливо підмінити через
- * Mongo, а зміна проходить через git-review. `id` товару збігається з `_id`
- * його документа в колекції `inventory`.
+ * Ціни тут початкові: чинну звичайну й акційну задає колекція `prices`
+ * (lib/prices.ts), а ці діють, поки документа там немає. `id` товару збігається
+ * з `_id` його документа в колекції `inventory`.
  */
 
 export const PRODUCT_IDS = ['DROP01', 'PEDAL01', 'DROP02'] as const;
 export type ProductId = (typeof PRODUCT_IDS)[number];
-
-/** Тимчасова ціна: діє, коли startsAt <= зараз < endsAt (див. lib/pricing.ts). */
-export interface Sale {
-  price: number;
-  startsAt: string;
-  endsAt: string;
-}
 
 export interface ProductVariant {
   key: string;
   label: string;
   /** Звичайна ціна варіанта; не задана — діє Product.price. */
   price?: number;
-  sale?: Sale;
+  /** Акційна ціна; діє лише з увімкненою акцією (lib/pricing.ts). */
+  salePrice?: number;
   /** Заміри виробу в см; undefined — заміри ще не отримані від команди. */
   widthCm?: number;
   lengthCm?: number;
@@ -132,14 +126,8 @@ export interface Product {
   metaLabel?: string;
 }
 
-// Знижка нового дропу: з початку дня запуску до нового року за Києвом.
-// Якщо запуск переїде — міняється лише startsAt.
-const DROP02_SALE_DATES = {
-  startsAt: '2026-12-27T00:00:00+02:00',
-  endsAt: '2027-01-01T00:00:00+02:00',
-};
-const TEE_PRICE = { price: 2600, sale: { price: 2500, ...DROP02_SALE_DATES } };
-const LONG_PRICE = { price: 3200, sale: { price: 3000, ...DROP02_SALE_DATES } };
+const TEE_PRICE = { price: 2600, salePrice: 2500 };
+const LONG_PRICE = { price: 3200, salePrice: 3000 };
 
 export const PRODUCTS: Record<ProductId, Product> = {
   DROP01: {
@@ -380,6 +368,36 @@ export function itemOfVariant(p: Product, key: string): DropItem | null {
 
 function variantLabel(p: Product, key: string): string {
   return p.variants.find((v) => v.key === key)?.label ?? key;
+}
+
+/**
+ * Те, чому ціну задають разом: річ дропу або весь товар. `id` — це `_id`
+ * документа в колекції `prices`, ціни тут — початкові.
+ */
+export interface PriceUnit {
+  id: string;
+  title: string;
+  variantKeys: string[];
+  regular: number;
+  salePrice: number | null;
+}
+
+export function priceUnits(p: Product): PriceUnit[] {
+  const groups = p.items?.map((item) => ({
+    id: item.sku,
+    title: item.title,
+    variantKeys: item.variantKeys,
+  })) ?? [{ id: p.sku, title: p.paymentName, variantKeys: variantKeys(p) }];
+
+  return groups.map((group) => {
+    // Усі варіанти однієї одиниці коштують однаково.
+    const variant = p.variants.find((v) => v.key === group.variantKeys[0])!;
+    return {
+      ...group,
+      regular: variant.price ?? p.price,
+      salePrice: variant.salePrice ?? null,
+    };
+  });
 }
 
 /**

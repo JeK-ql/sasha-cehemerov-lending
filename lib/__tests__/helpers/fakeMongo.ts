@@ -73,14 +73,20 @@ export function fakeCollection(docs: Record<string, unknown>[]) {
   };
 }
 
-/** Db із двома колекціями магазину поверх переданих масивів. */
+/**
+ * Db із колекціями магазину поверх переданих масивів. Решту колекцій можна
+ * передати в extra за назвою; не передана — порожня.
+ */
 export function fakeDb(
   inventory: Record<string, unknown>[],
   orders: Record<string, unknown>[],
+  extra: Record<string, Record<string, unknown>[]> = {},
 ): Db {
   const collections: Record<string, ReturnType<typeof fakeCollection>> = {
     inventory: fakeCollection(inventory),
     orders: fakeCollection(orders),
   };
-  return { collection: (name: string) => collections[name] } as unknown as Db;
+  return {
+    collection: (name: string) => (collections[name] ??= fakeCollection(extra[name] ?? [])),
+  } as unknown as Db;
 }

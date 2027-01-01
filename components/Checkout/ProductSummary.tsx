@@ -3,12 +3,14 @@
 import Image from 'next/image';
 import type { DropItem, Product } from '@/lib/products';
 import { variantKeys } from '@/lib/products';
-import { saleLabel, type VariantPrice } from '@/lib/pricing';
+import { isOnSale, type VariantPrice } from '@/lib/pricing';
 import { PhotoCarousel } from './PhotoCarousel';
 import styles from './CheckoutModal.module.css';
 
 /** Та сама шапка для однієї речі дропу: карусель фото, назва, матеріал і ціна. */
 export function ItemSummary({ item, price }: { item: DropItem; price: VariantPrice }) {
+  const onSale = isOnSale(price);
+
   return (
     <div className={`${styles.order} ${styles.itemOrder}`}>
       <PhotoCarousel item={item} />
@@ -18,17 +20,17 @@ export function ItemSummary({ item, price }: { item: DropItem; price: VariantPri
           {item.material[0].toUpperCase() + item.material.slice(1)} · {item.warmthNote}
         </div>
         <div className={styles.itemPrice}>
-          {price.sale && (
+          {onSale && (
             <s className={styles.itemRegular}>
               <span className={styles.srOnly}>Стара ціна: </span>
               {price.regular} грн
             </s>
           )}
           <span>
-            {price.sale && <span className={styles.srOnly}>Ціна зі знижкою: </span>}
+            {onSale && <span className={styles.srOnly}>Ціна зі знижкою: </span>}
             {price.current} грн
           </span>
-          {price.sale && <span className={styles.saleNote}>{saleLabel(price.sale)}</span>}
+          {onSale && <span className={styles.saleNote}>Знижка</span>}
         </div>
       </div>
     </div>

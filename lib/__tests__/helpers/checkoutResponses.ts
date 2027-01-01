@@ -5,12 +5,12 @@
  */
 import type { PriceList } from '../../pricing';
 
-const TEE_REGULAR = { regular: 2600, current: 2600, sale: null };
-const LONG_REGULAR = { regular: 3200, current: 3200, sale: null };
+const TEE_REGULAR = { regular: 2600, current: 2600 };
+const LONG_REGULAR = { regular: 3200, current: 3200 };
 
 /**
- * Форму відкрили 31.12 з футболкою і лонгслівом на 5500, а оплату натиснули
- * 01.01: знижка скінчилась, сума вже 5800.
+ * Форму відкрили з футболкою і лонгслівом на 5500, а поки заповнювали, акцію
+ * вимкнули: сума вже 5800.
  */
 export const PRICE_CHANGED_409: { error: 'price-changed'; amount: number; prices: PriceList } = {
   error: 'price-changed',

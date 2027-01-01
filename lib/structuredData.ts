@@ -1,5 +1,5 @@
 import { SITE_URL } from './config';
-import { saleLastDay, type PriceList } from './pricing';
+import type { PriceList } from './pricing';
 import { variantKeys, type DropItem, type Product } from './products';
 import { SOCIAL_LINKS } from './socials';
 
@@ -24,8 +24,6 @@ interface ProductLdFields {
   path: string;
   currency: Product['currency'];
   price: number;
-  /** Останній день цієї ціни; не задано — ціна безстрокова. */
-  priceValidUntil?: string;
 }
 
 function offerLd(f: ProductLdFields) {
@@ -45,7 +43,6 @@ function offerLd(f: ProductLdFields) {
       url: `${SITE_URL}${f.path}`,
       priceCurrency: f.currency,
       price: String(f.price),
-      priceValidUntil: f.priceValidUntil,
       availability: 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition',
       seller: { '@id': `${SITE_URL}/#organization` },
@@ -89,10 +86,10 @@ export function productLd(product: Product) {
   });
 }
 
-/** Одна річ дропу: ціна та її строк — з того самого прайсу, що й у вікні замовлення. */
+/** Одна річ дропу: ціна — з того самого прайсу, що й у вікні замовлення. */
 export function dropItemLd(product: Product, item: DropItem, prices: PriceList) {
   // Усі розміри речі коштують однаково.
-  const { current, sale } = prices[item.variantKeys[0]];
+  const { current } = prices[item.variantKeys[0]];
   return offerLd({
     id: item.sku,
     name: item.title,
@@ -104,6 +101,5 @@ export function dropItemLd(product: Product, item: DropItem, prices: PriceList) 
     path: `${product.path}#${item.anchor}`,
     currency: product.currency,
     price: current,
-    priceValidUntil: sale ? saleLastDay(sale.endsAt) : undefined,
   });
 }

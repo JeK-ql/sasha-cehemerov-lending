@@ -1,9 +1,11 @@
+import type { Db } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 import { purchaseSignature } from '@/lib/wayforpay';
 import { checkoutSchema, totalQuantity } from '@/lib/checkoutSchema';
 import { DEFAULT_PRODUCT_ID, getProduct, positionName, variantKeys } from '@/lib/products';
 import { SITE_URL, requireEnv } from '@/lib/config';
-import { cartTotal, priceList } from '@/lib/pricing';
+import { cartTotal, priceList, type StoredPrices } from '@/lib/pricing';
+import { readPrices } from '@/lib/prices';
 import type { WayForPayParams } from '@/lib/types';
 import { formatPendingOrderMessage, sendToTelegram } from '@/lib/telegram';
 import { getDb } from '@/lib/mongo';
@@ -62,11 +64,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Час читається один раз: перевірка суми, заявка, Telegram і поля WayForPay
-  // мають одну ціну, навіть якщо посеред запиту настане північ і знижка скінчиться.
-  const prices = priceList(product, new Date());
+  // Ціни читаються з бази без кешу й один раз: перевірка суми, заявка, Telegram
+  // і поля WayForPay мають одну ціну, навіть якщо її змінять посеред запиту.
+  let db: Db;
+  let stored: StoredPrices;
+  try {
+    db = await getDb();
+    stored = await readPrices(db);
+  } catch (err) {
+    console.error('Price read failed', err);
+    return NextResponse.json({ error: 'inventory-unavailable' }, { status: 503 });
+  }
+  const prices = priceList(product, stored);
   const amount = cartTotal(prices, counts);
-  if (input.expectedAmount !== undefined && input.expectedAmount !== amount) {
+  if (input.expectedAmount !== amount) {
     return NextResponse.json({ error: 'price-changed', amount, prices }, { status: 409 });
   }
 
@@ -81,7 +92,6 @@ export async function POST(req: NextRequest) {
   // продати неіснуюче).
   let reserved = false;
   try {
-    const db = await getDb();
     await releaseExpiredReservations(db);
     if (!(await reserveStock(db, product.id, counts))) {
       // Прострочені резерви щойно звільнили вище — тут достатньо
