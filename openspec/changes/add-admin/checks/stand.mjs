@@ -90,7 +90,12 @@ export const clearPriceCache = () =>
 const children = new Set();
 process.once('exit', () => {
   for (const child of children) child.kill();
-  clearPriceCache();
+  try {
+    clearPriceCache();
+  } catch (err) {
+    // Виняток тут не дав би виконатися решті прибирання: контейнер лишився б.
+    console.error(`Кеш цін не видалено: ${err.message}`);
+  }
 });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => process.exit(130));
 

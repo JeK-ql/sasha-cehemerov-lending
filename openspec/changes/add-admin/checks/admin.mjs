@@ -420,7 +420,6 @@ const groups = {
 
     const shop = await open();
     await go(shop.page, '/');
-    ok('головна без акції', await badges(shop.page), []);
     ok('усе розпродано', await shop.page.getByRole('button', { name: /^Розпродано/ }).count(), 2);
     await shop.context.close();
   },
@@ -430,6 +429,12 @@ const groups = {
     await setStock('PEDAL01', { STANDARD: 10 });
     const shop = await buyer();
     await go(shop.page, '/');
+    // Обидві речі вже є в наявності: над розпроданою плашки не було б і з акцією.
+    ok(
+      'ціни з коду, акції немає',
+      [await shop.page.getByRole('button', { name: /^Забрати/ }).count(), await badges(shop.page)],
+      [2, []],
+    );
     await openWindow(shop.page);
     const size = sizeButton(shop.page, LONG, 'L');
     ok('L розпроданий', await size.isDisabled(), true);
@@ -512,6 +517,27 @@ const groups = {
     await sizeButton(shop.page, LONG, 'XL').click();
     ok('сума на кнопці', await payText(shop.page), '3000 ГРН (×1)');
     await buy(ok, 'акційна ціна', shop.page, 3000);
+
+    /** Статус, кнопка футболки, кнопка лонгсліва, плашки: усе з одного відкриття. */
+    const look = async (want) => {
+      const res = await shop.page.goto(`${base}/`, { waitUntil: 'networkidle' });
+      const button = (id) => shop.page.locator(`#${id}`).getByRole('button').first().innerText();
+      const word = async (id) => (await button(id)).match(/Забрати|Розпродано/i)?.[0].toLowerCase();
+      const read = async () => [
+        res.status(),
+        await word('futbolka'),
+        await word('longsliv'),
+        await badges(shop.page),
+      ];
+      return until(read, want);
+    };
+    const stock = await stockInDb('DROP02');
+    await setStock('DROP02', { ...stock, LONG_M: 0, LONG_L: 0, LONG_XL: 0 });
+    const soldOut = [200, 'забрати', 'розпродано', []];
+    ok('розпроданий лонгслів без плашки', await look(soldOut), soldOut);
+    await setStock('DROP02', stock);
+    const back = [200, 'забрати', 'забрати', ['Знижка3000 грн замість 3200']];
+    ok('знову є в наявності: плашка повернулась', await look(back), back);
     ok('помилки', shop.state.errors, []);
     await shop.context.close();
   },
