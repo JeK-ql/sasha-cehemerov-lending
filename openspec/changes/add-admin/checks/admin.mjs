@@ -25,6 +25,7 @@ import {
   clearPriceCache,
   collectErrors,
   loadPlaywright,
+  proveErrorsSeen,
   startServer,
   tap,
   until,
@@ -126,15 +127,23 @@ async function open({ ip = '10.0.0.1', cookies = [], storage = {}, height = 844,
   return { context, page: await newPage(), newPage, state };
 }
 
-const gate = () => {
+/** Ворота між тестом і перехопленим запитом. wait() не висне: за 30 с каже, чого не дочекався. */
+const gate = (name) => {
   let pass;
   const passed = new Promise((r) => (pass = r));
-  return { pass, passed };
+  const wait = async () => {
+    let timer;
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Не дочекалися за 30 с: ${name}`)), 30_000);
+    });
+    await Promise.race([passed, late]).finally(() => clearTimeout(timer));
+  };
+  return { pass, passed, wait };
 };
 
 /** Сервер наступну дію виконує, а його відповідь чекає на release(). */
-function holdAnswer(state) {
-  const answered = gate();
+function holdAnswer(state, name) {
+  const answered = gate(`відповідь сервера, ${name}`);
   const held = gate();
   state.onAction.push(async (route) => {
     const response = await route.fetch();
@@ -142,19 +151,19 @@ function holdAnswer(state) {
     await held.passed;
     await route.fulfill({ response });
   });
-  return { answered: answered.passed, release: held.pass };
+  return { answered: answered.wait, release: held.pass };
 }
 
 /** Наступна дія обривається, коли скажуть: до сервера вона не доходить. */
-function holdFailure(state) {
-  const sent = gate();
+function holdFailure(state, name) {
+  const sent = gate(`запит сторінки, ${name}`);
   const held = gate();
   state.onAction.push(async (route) => {
     sent.pass();
     await held.passed;
     await route.abort();
   });
-  return { sent: sent.passed, fail: held.pass };
+  return { sent: sent.wait, fail: held.pass };
 }
 
 /** Той самий запит, який надіслала сторінка, але поза браузером. */
@@ -170,12 +179,17 @@ const replay = ({ headers, body }, extra = {}) =>
       ...extra,
     },
     body,
+    signal: AbortSignal.timeout(30_000),
   }).then((res) => res.text());
 
 const go = (page, url) => page.goto(base + url, { waitUntil: 'networkidle' });
 const heading = (page) => page.getByRole('heading', { name: 'Адмінка', level: 1 });
+/** Зайва ширина й чи є на сторінці хоч щось: порожня теж не мала б скролу. */
 const sidewaysScroll = (page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return [scrollWidth - clientWidth, document.querySelectorAll('main button').length > 0];
+  });
 
 // --- адмінка ---
 
@@ -271,11 +285,15 @@ async function openWindow(page) {
 const buyer = (productId = 'DROP02') =>
   open({ storage: { [`isus-checkout-draft-v2:${productId}`]: CONTACTS } });
 
-/** Відкриває головну в нового покупця й читає плашки. */
-async function homeBadges() {
+/**
+ * Відкриває головну в нового покупця: статус, скільки кнопок «Забрати», плашки.
+ * Саме разом: порожня сторінка чи 500 теж не мали б плашок.
+ */
+async function openHome() {
   const { context, page } = await open();
-  await page.goto(`${base}/`);
-  const found = await badges(page);
+  const res = await page.goto(`${base}/`);
+  const buttons = await page.getByRole('button', { name: /^Забрати/ }).count();
+  const found = [res.status(), buttons, await badges(page)];
   await context.close();
   return found;
 }
@@ -289,6 +307,16 @@ async function pay(page) {
   return res.status();
 }
 
+/** Оплата до кінця: віджет WayForPay і заявка в базі мають ту саму суму. */
+async function buy(ok, name, page, amount) {
+  ok(`${name}: оплата почалася`, await pay(page), 200);
+  const inWidget = () => page.evaluate(() => window.__pay?.amount ?? null);
+  ok(`${name}: сума у WayForPay`, await until(inWidget, amount), amount);
+  const ref = await page.evaluate(() => window.__pay?.orderReference ?? null);
+  const order = (await ordersInDb()).find((o) => o._id === ref);
+  ok(`${name}: заявка в базі`, [order?.status, order?.amount], ['pending', amount]);
+}
+
 // --- групи ---
 
 /** Вхід цін не читає й не міняє, тому ці групи йдуть одночасно, кожна зі своєю адресою. */
@@ -298,10 +326,14 @@ const loginGroups = {
     await go(page, ADMIN);
     const robots = () => page.locator('meta[name="robots"]').getAttribute('content');
     ok('noindex на сторінці входу', await robots(), 'noindex, nofollow');
-    ok('немає горизонтального скролу', await sidewaysScroll(page), 0);
+    ok('немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     await enter(page, 'не той пароль');
     ok('неправильний пароль', await until(() => passwordError(page), WRONG_PASSWORD), WRONG_PASSWORD);
-    ok('товари не показані', [await heading(page).count(), await page.locator('section').count()], [0, 0]);
+    ok(
+      'поле пароля є, товарів немає',
+      [await page.getByLabel('Пароль').count(), await heading(page).count(), await page.locator('section').count()],
+      [1, 0, 0],
+    );
     await enter(page, PASSWORD);
     await heading(page).waitFor();
     ok('правильний: чотири речі', await page.locator('section').count(), 4);
@@ -317,6 +349,7 @@ const loginGroups = {
     await go(again, ADMIN);
     ok('друге відкриття без пароля', await heading(again).count(), 1);
     ok('помилки', state.errors, []);
+    await proveErrorsSeen(ok, page, state.errors);
     await context.close();
   },
 
@@ -410,11 +443,7 @@ const groups = {
     ok('покупець може вибрати L', await until(() => size.isDisabled(), false), false);
     await size.click();
     ok('сума', await payText(shop.page), '3200 ГРН (×1)');
-    ok('оплата почалася', await pay(shop.page), 200);
-    await shop.page.waitForFunction(() => window.__pay);
-    ok('сума в оплаті', await shop.page.evaluate(() => window.__pay.amount), 3200);
-    const [order] = await ordersInDb();
-    ok('заявка в базі', [order.status, order.amount, order.sizes.LONG_L], ['pending', 3200, 1]);
+    await buy(ok, 'звичайна ціна', shop.page, 3200);
     ok('останню штуку зарезервовано', (await stockInDb('DROP02')).LONG_L, 0);
 
     // На екрані власника досі 1, а штуку вже зарезервовано.
@@ -458,16 +487,16 @@ const groups = {
     const long = priceForm(owner.page, LONG);
     await long.save.click();
     ok('рядки', await long.lines(), ['Акція: вимкнена → увімкнена', 'Покупець платитиме: 3200 → 3000 грн']);
-    const held = holdAnswer(owner.state);
+    const held = holdAnswer(owner.state, 'збереження акції');
     await long.confirm.click();
-    await held.answered;
+    await held.answered();
     ok('поки триває запит, обидві кнопки неактивні', await locked(long.confirm, long.cancel), [true, true]);
     held.release();
     ok('збережено', await until(long.done, 'Збережено'), 'Збережено');
     ok('на сайті 3000', [await long.now(), await long.unsaved()], ['Зараз на сайті: 3000 грн, акція', 0]);
     ok('у базі', await pricesInDb(), [{ _id: 'DROP02-LONG', regular: 3200, salePrice: 3000, saleOn: true }]);
 
-    const shop = await open();
+    const shop = await buyer();
     await go(shop.page, '/');
     ok('наступне відкриття головної: лише лонгслів', await badges(shop.page), ['Знижка3000 грн замість 3200']);
     ok(
@@ -480,6 +509,9 @@ const groups = {
       '2600 грн',
       'Стара ціна: 3200 грнЦіна зі знижкою: 3000 грнЗнижка',
     ]);
+    await sizeButton(shop.page, LONG, 'XL').click();
+    ok('сума на кнопці', await payText(shop.page), '3000 ГРН (×1)');
+    await buy(ok, 'акційна ціна', shop.page, 3000);
     ok('помилки', shop.state.errors, []);
     await shop.context.close();
   },
@@ -506,9 +538,8 @@ const groups = {
     ok('нова сума на кнопці', await payText(shop.page), '5800 ГРН (×2)');
     ok('віджет не відкрився', await shop.page.evaluate(() => !!window.__pay), false);
     ok('ні заявки, ні резерву', [(await ordersInDb()).length, await stockInDb('DROP02')], before);
-    ok('друге натискання: оплата нової суми', await pay(shop.page), 200);
-    ok('заявка на 5800', (await ordersInDb()).at(-1).amount, 5800);
-    ok('плашки на головній більше немає', await homeBadges(), []);
+    await buy(ok, 'друге натискання', shop.page, 5800);
+    ok('головна є, плашки більше немає', await openHome(), [200, 2, []]);
     ok('помилки', shop.state.errors, []);
     await shop.context.close();
   },
@@ -538,6 +569,32 @@ const groups = {
     ok('«Оновити сторінку» показує чинне', await old.values(), ['3200', '2900', false]);
     ok('помилки', late.state.errors, []);
     await late.context.close();
+  },
+
+  /** Ціна, якої немає в коді: до оплати вона може дійти лише з бази. */
+  async 'нова звичайна ціна'(ok) {
+    const long = priceForm(owner.page, LONG);
+    await long.regular.fill('3300');
+    await saveAs(ok, '3200 → 3300', long, ['Звичайна ціна: 3200 → 3300', 'Покупець платитиме: 3200 → 3300 грн']);
+    ok('у базі', await pricesInDb(), [{ _id: 'DROP02-LONG', regular: 3300, salePrice: 2900, saleOn: false }]);
+
+    const shop = await buyer();
+    await go(shop.page, '/');
+    ok(
+      'опис для пошуку',
+      (await description(shop.page)).includes('Футболка 2600 грн, лонгслів 3300 грн.'),
+      true,
+    );
+    await openWindow(shop.page);
+    ok('вікно замовлення', await windowPrices(shop.page), ['2600 грн', '3300 грн']);
+    await sizeButton(shop.page, LONG, 'M').click();
+    ok('сума на кнопці', await payText(shop.page), '3300 ГРН (×1)');
+    await buy(ok, 'нова ціна', shop.page, 3300);
+    ok('помилки', shop.state.errors, []);
+    await shop.context.close();
+
+    await long.regular.fill('3200');
+    await saveAs(ok, 'назад', long, ['Звичайна ціна: 3300 → 3200', 'Покупець платитиме: 3300 → 3200 грн']);
   },
 
   /** Сторінки цих двох товарів ціни не показують, лише вікно. */
@@ -604,7 +661,11 @@ const groups = {
       await unit.toggle.click();
       await saveAs(ok, `${url} з «немає»`, unit, lines);
       const after = await look(file);
-      ok(`${url}: сторінка та сама`, after.html === before.html, true);
+      ok(
+        `${url}: сторінка та сама й не порожня`,
+        [after.html === before.html, before.html.includes('Забрати')],
+        [true, true],
+      );
       ok(
         `${url}: вікно з акцією`,
         [after.prices, after.crossed, after.button],
@@ -649,12 +710,12 @@ const groups = {
     ok('понад 1000', await until(long.error, bad), bad);
 
     const sent = state.actions.length;
-    const held = holdAnswer(state);
+    const held = holdAnswer(state, 'подвійний дотик');
     const tee = stockRow(page, `${TEE} M`);
     await tee.plus.scrollIntoViewIfNeeded();
     const box = await tee.plus.boundingBox();
     await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-    await held.answered;
+    await held.answered();
     ok('подвійний дотик: кнопки неактивні', await locked(tee.minus, tee.plus), [true, true]);
     await tap(page, tee.plus);
     held.release();
@@ -674,14 +735,14 @@ const groups = {
     const { context, page, state } = await openAdmin();
     const a = stockRow(page, `${TEE} M`);
     const b = stockRow(page, `${TEE} L`);
-    const lost = holdFailure(state);
-    const slow = holdAnswer(state);
+    const lost = holdFailure(state, 'рядок А');
+    const slow = holdAnswer(state, 'рядок Б');
     await a.plus.click();
-    await lost.sent;
+    await lost.sent();
     await b.plus.click();
     ok('обидва чекають', [...(await locked(a.plus, b.plus))], [true, true]);
     lost.fail();
-    await slow.answered;
+    await slow.answered();
     ok('А попереджає, поки Б триває', await until(a.error, STOCK_UNSURE), STOCK_UNSURE);
     ok('Б іще триває', [await b.done(), ...(await locked(b.plus))], ['', true]);
     await tap(page, a.amount);
@@ -728,9 +789,14 @@ const groups = {
       ok(`запит без cookie, ${name}`, (await replay(action)).includes(EXPIRED), true);
     }
     ok('і знову без змін', await snapshot(), before);
-    // Той самий запит із входом працює, отже відмовило саме через вхід.
-    await replay(stockAction, { cookie: `${session[0].name}=${session[0].value}` });
-    ok('той самий запит із cookie', (await stockInDb('DROP02')).TEE_XL, 4);
+    // Ті самі запити із входом працюють, отже відмовило саме через вхід.
+    const cookie = `${session[0].name}=${session[0].value}`;
+    await replay(stockAction, { cookie });
+    ok('той самий «+» із cookie', (await stockInDb('DROP02')).TEE_XL, 4);
+    await replay(priceAction, { cookie });
+    const teePrice = { _id: 'DROP02-TEE' };
+    ok('та сама ціна із cookie', (await db.collection('prices').findOne(teePrice))?.regular, 1);
+    await db.collection('prices').deleteOne(teePrice);
 
     await Promise.all([page.waitForEvent('load'), row.reload.click()]);
     ok('«Оновити сторінку» веде на вхід', await page.getByLabel('Пароль').count(), 1);
@@ -740,7 +806,7 @@ const groups = {
 
   async 'вигляд'(ok) {
     const { context, page, state } = await openAdmin({ width: 360, height: 740 });
-    ok('360px: немає горизонтального скролу', await sidewaysScroll(page), 0);
+    ok('360px: немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     const rows = await page.getByRole('group').evaluateAll((all) =>
       all.map((group) => {
         const boxes = [...group.querySelectorAll('button, input')].map((el) => el.getBoundingClientRect());
@@ -756,16 +822,20 @@ const groups = {
       [rows.length, rows.every((r) => r.line && r.order && r.inside)],
       [12, true],
     );
+    /** Скільки цілей виміряно і які з них замалі. */
     const small = () =>
-      page.locator('main').evaluate((main) =>
-        [...main.querySelectorAll('button, input')]
+      page.locator('main').evaluate((main) => {
+        const targets = [...main.querySelectorAll('button, input')]
           // Перемикач натискають за весь його рядок.
           .map((el) => (el.type === 'checkbox' ? el.closest('label') : el))
-          .map((el) => [el.textContent || el.id, el.getBoundingClientRect()])
+          .map((el) => [el.textContent || el.id, el.getBoundingClientRect()]);
+        const bad = targets
           .filter(([, { width, height }]) => width < 44 || height < 44)
-          .map(([name, { width, height }]) => `${name}: ${width}×${height}`),
-      );
-    ok('цілі дотику щонайменше 44px', await small(), []);
+          .map(([name, { width, height }]) => `${name}: ${width}×${height}`);
+        return [targets.length, bad];
+      });
+    // По 4 на кожну з 4 форм ціни й по 3 на кожен із 12 розмірів.
+    ok('цілі дотику щонайменше 44px', await small(), [52, []]);
 
     const tee = priceForm(page, TEE);
     const ring = () =>
@@ -780,16 +850,16 @@ const groups = {
 
     await page.keyboard.press('Space');
     await tee.save.click();
-    ok('і в підтвердженні цілі не менші', await small(), []);
+    ok('і в підтвердженні цілі не менші', await small(), [53, []]);
     await page.setViewportSize({ width: 390, height: 844 });
-    ok('390px: немає горизонтального скролу', await sidewaysScroll(page), 0);
+    ok('390px: немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     await page.screenshot({ path: shot('admin-confirm-390x844') });
     await tee.cancel.click();
     await page.reload({ waitUntil: 'networkidle' });
     await page.screenshot({ path: shot('admin-390x844') });
     await page.screenshot({ path: shot('admin-390-full'), fullPage: true });
     await page.setViewportSize({ width: 1280, height: 800 });
-    ok('1280px: немає горизонтального скролу', await sidewaysScroll(page), 0);
+    ok('1280px: немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     await page.screenshot({ path: shot('admin-1280x800') });
     ok('помилки', state.errors, []);
     await context.close();
@@ -803,8 +873,8 @@ const groups = {
       'Акція: вимкнена → увімкнена',
       'Покупець платитиме: 3200 → 2900 грн',
     ]);
-    const sale = ['Знижка2900 грн замість 3200'];
-    ok('головна', await homeBadges(), sale);
+    const sale = [200, 2, ['Знижка2900 грн замість 3200']];
+    ok('головна', await openHome(), sale);
 
     await long.regular.fill('3300');
     await long.save.click();
@@ -839,7 +909,7 @@ const groups = {
       true,
     ]);
 
-    ok('головна відкривається з кешем', await homeBadges(), sale);
+    ok('головна відкривається з кешем', await openHome(), sale);
     await Promise.all([second.waitForEvent('load'), row.reload.click()]);
     const down = second.locator('main').getByRole('alert');
     ok('адмінка каже про базу', await down.allInnerTexts(), ['База не відповідає. Онови сторінку']);
@@ -853,16 +923,16 @@ const groups = {
 async function emptyCache(ok) {
   const { context, page } = await open();
   const res = await page.goto(`${base}/`);
-  ok('головна відкривається', res.status(), 200);
+  const buttons = await page.getByRole('button', { name: /^Забрати/ }).count();
+  ok('головна відкривається, акції немає', [res.status(), buttons, await badges(page)], [200, 2, []]);
   ok('з цінами з коду', (await description(page)).includes('Футболка 2600 грн, лонгслів 3200 грн.'), true);
-  ok('і без акції', await badges(page), []);
   await context.close();
 }
 
 async function main() {
   const { chromium } = loadPlaywright();
   const uri = startDb();
-  build();
+  await build();
   clearPriceCache();
   const client = await new MongoClient(uri).connect();
   db = client.db('shop');
@@ -886,7 +956,7 @@ async function main() {
   const rest = {
     ...groups,
     async 'назовні'(ok) {
-      // Дві заявки створено по-справжньому: повідомлення про них далі комп'ютера не пішли.
+      // Заявки створено по-справжньому: повідомлення про них далі комп'ютера не пішли.
       ok('сервер пробував лише Telegram, і його заблоковано', server.outside(), ['api.telegram.org']);
     },
     async 'порожній кеш без бази'(ok) {
@@ -906,8 +976,6 @@ async function main() {
   await browser.close();
   await server.stop();
   await client.close();
-  // Тестові ціни не мають дістатися звичайному запуску цієї збірки.
-  clearPriceCache();
   return verdict();
 }
 

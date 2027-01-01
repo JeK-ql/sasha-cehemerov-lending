@@ -22,6 +22,7 @@ import {
   clearPriceCache,
   collectErrors,
   loadPlaywright,
+  proveErrorsSeen,
   startServer,
   tap,
   until,
@@ -296,6 +297,7 @@ const groups = {
     await openWindow(page);
     ok('без речі — знову футболка перша', await order(page), [TEE_NAME, LONG_NAME]);
     ok('помилки', state.errors, []);
+    await proveErrorsSeen(ok, page, state.errors);
     await context.close();
   },
 
@@ -472,7 +474,7 @@ const groups = {
   },
 
   async widget(ok) {
-    for (const verdict of ['approved', 'declined']) {
+    for (const outcome of ['approved', 'declined']) {
       const { context, page, state } = await open();
       await seed(page, { [CART]: cartWith({ TEE_M: 1 }), [DRAFT]: CONTACTS });
       await go(page);
@@ -480,9 +482,9 @@ const groups = {
       await submit(page, state);
       const paid = await payText(page);
       state.holdNav = true; // лишаємось на сторінці: так виглядає повільний перехід
-      await page.evaluate((v) => window.__pay[v](), verdict);
+      await page.evaluate((v) => window.__pay[v](), outcome);
       await settle(page, 600);
-      if (verdict === 'declined') {
+      if (outcome === 'declined') {
         ok('відмова: кошик цілий', await store(page, CART), cartWith({ TEE_M: 1 }));
         ok('відмова: чернетка ціла', (await store(page, DRAFT)).fullName, CONTACTS.fullName);
         await context.close();
@@ -675,9 +677,10 @@ const groups = {
     await openWindow(a);
     await openWindow(b);
     const before = await writes(a);
+    const own = await writes(b);
     await add(b, 'TEE_M');
     ok('друга вкладка підхоплює кошик', await until(() => payText(a), sum(2 * TEE, 2)), sum(2 * TEE, 2));
-    ok('і не пише його назад', (await writes(a)) - before, 0);
+    ok('писала лише та, де змінили', [(await writes(a)) - before, (await writes(b)) > own], [0, true]);
     await go(b, '/?paid=1');
     await b.getByRole('heading', { name: 'Дякуємо' }).waitFor();
     ok('оплачений кошик зникає з відкритої вкладки', await until(() => payText(a), sum(0, 0)), sum(0, 0));
@@ -705,7 +708,7 @@ async function main() {
   if (unknown.length) throw new Error(`Немає груп: ${unknown.join(', ')}`);
 
   const { chromium } = loadPlaywright();
-  build();
+  await build();
   clearPriceCache();
   const server = await startServer(NO_DB);
   base = server.base;

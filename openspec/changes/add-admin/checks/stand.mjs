@@ -5,7 +5,7 @@
 // цього файлу одразу перекриває кожну змінну з файлів .env* у process.env:
 // звідти її беруть усі процеси, які запускають скрипти.
 import { createRequire } from 'node:module';
-import { execSync, spawn, spawnSync } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
@@ -76,14 +76,43 @@ export function loadPlaywright() {
   throw new Error('Не знайдено глобальний playwright: npm i -g playwright');
 }
 
-export function build() {
-  const res = spawnSync(process.execPath, [nextBin, 'build'], { cwd: root, encoding: 'utf8' });
-  if (res.status !== 0) throw new Error(`next build впав:\n${res.stdout}\n${res.stderr}`);
+/** Кеш цін на диску переживає і збірку, і сервер. Повтори — поки Windows відпускає файли. */
+export const clearPriceCache = () =>
+  rmSync(path.join(root, '.next/cache/fetch-cache'), {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
+
+// Прибирання за будь-якого кінця: успіх, провал, помилка, Ctrl+C. Спершу процеси,
+// потім кеш: тестові ціни не мають дістатися звичайному запуску цієї збірки.
+const children = new Set();
+process.once('exit', () => {
+  for (const child of children) child.kill();
+  clearPriceCache();
+});
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => process.exit(130));
+
+/** Запускає next і памʼятає процес, доки той живий. */
+function runNext(args, options) {
+  const child = spawn(process.execPath, args, { cwd: root, ...options });
+  children.add(child);
+  const closed = new Promise((resolve) => child.once('close', resolve));
+  closed.then(() => children.delete(child));
+  return { child, closed };
 }
 
-/** Кеш цін на диску переживає і збірку, і сервер. */
-export const clearPriceCache = () =>
-  rmSync(path.join(root, '.next/cache/fetch-cache'), { recursive: true, force: true });
+/** Не spawnSync: той не дав би обробити Ctrl+C до кінця збірки. */
+export async function build() {
+  const { child, closed } = runNext([nextBin, 'build'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8').on('data', (chunk) => (output += chunk));
+  }
+  const code = await closed;
+  if (code !== 0) throw new Error(`next build впав:\n${output}`);
+}
 
 const freePort = () =>
   new Promise((resolve) => {
@@ -97,20 +126,13 @@ const freePort = () =>
 export async function startServer(mongoUri) {
   assertLocalDb(mongoUri);
   const port = await freePort();
-  const server = spawn(
-    process.execPath,
+  const { child: server, closed } = runNext(
     ['--import', BLOCK_OUTSIDE, nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)],
-    {
-      cwd: root,
-      env: { ...process.env, MONGODB_URI: mongoUri },
-      stdio: ['ignore', 'ignore', 'pipe'],
-    },
+    { env: { ...process.env, MONGODB_URI: mongoUri }, stdio: ['ignore', 'ignore', 'pipe'] },
   );
-  process.once('exit', () => server.kill());
   // Читати треба весь час, інакше сервер упреться в повний буфер.
   let errors = '';
   server.stderr.setEncoding('utf8').on('data', (chunk) => (errors += chunk));
-  const closed = new Promise((r) => server.once('close', r));
   const stop = async () => {
     server.kill();
     await closed;
@@ -122,7 +144,7 @@ export async function startServer(mongoUri) {
   for (let i = 0; i < 100; i++) {
     if (server.exitCode !== null) break;
     try {
-      if ((await fetch(`${base}/offer`)).ok) return { base, stop, outside };
+      if ((await fetch(`${base}/offer`, { signal: AbortSignal.timeout(5000) })).ok) return { base, stop, outside };
     } catch {
       /* ще не слухає */
     }
@@ -170,6 +192,23 @@ export function collectErrors(page, errors) {
       errors.push(m.text().slice(0, 300));
     }
   });
+}
+
+/**
+ * Порожній список помилок щось означає, лише якщо справжні в нього потрапляють:
+ * викликаємо обидва види й перевіряємо, що їх видно.
+ */
+export async function proveErrorsSeen(ok, page, errors) {
+  const before = errors.length;
+  await page.evaluate(() => {
+    console.error('контроль: консоль');
+    setTimeout(() => {
+      throw new Error('контроль: виняток');
+    });
+  });
+  const seen = () => errors.slice(before).sort();
+  const want = ['контроль: виняток', 'контроль: консоль'];
+  ok('справжні помилки сторінки видно', await until(seen, want), want);
 }
 
 /** Клік мишею по місцю елемента: працює так само, як палець, і на неактивному. */
