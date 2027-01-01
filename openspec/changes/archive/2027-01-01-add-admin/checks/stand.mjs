@@ -6,12 +6,14 @@
 // звідти її беруть усі процеси, які запускають скрипти.
 import { createRequire } from 'node:module';
 import { execSync, spawn } from 'node:child_process';
-import { readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+// Шукаємо package.json вгору: в архіві ця тека лежить на рівень глибше.
+let root = path.dirname(fileURLToPath(import.meta.url));
+while (!existsSync(path.join(root, 'package.json'))) root = path.dirname(root);
 const nextBin = path.join(root, 'node_modules/next/dist/bin/next');
 
 export const PASSWORD = 'check-password';

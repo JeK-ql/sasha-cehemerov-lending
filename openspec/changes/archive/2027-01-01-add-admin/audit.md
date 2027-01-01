@@ -1,7 +1,7 @@
 # Pre-apply audit: add-admin
 
 Verdict: PASS
-Artifacts-Hash: ca30acc641d35c87
+Artifacts-Hash: 0c33a115ef6ff543
 
 Audited: 2027-01-01, HEAD c1b6b5d · Auditors: A (claims vs code), B (change vs itself)
 

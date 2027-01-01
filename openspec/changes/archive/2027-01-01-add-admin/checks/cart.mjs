@@ -3,8 +3,8 @@
 // ціни, дві вкладки, педаль, прохід «форма → сервер».
 //
 // Запуск (потрібні Chrome і глобальний playwright, близько хвилини без збірки):
-//   node openspec/changes/add-admin/checks/cart.mjs            усі групи
-//   node openspec/changes/add-admin/checks/cart.mjs retry tabs лише названі
+//   node openspec/changes/archive/2027-01-01-add-admin/checks/cart.mjs            усі групи
+//   node openspec/changes/archive/2027-01-01-add-admin/checks/cart.mjs retry tabs лише названі
 // Коди виходу: 0 - усе збіглося, 1 - є провали, 2 - перевірку запустити не вдалося.
 // Не запускати разом з admin.mjs: обидва збирають проєкт.
 //

@@ -3,7 +3,7 @@
 //
 // Запуск (потрібні Docker, Chrome і глобальний playwright; близько хвилини без
 // збірки й завантаження образу mongo:8):
-//   node openspec/changes/add-admin/checks/admin.mjs
+//   node openspec/changes/archive/2027-01-01-add-admin/checks/admin.mjs
 // Коди виходу: 0 - усе збіглося, 1 - є провали, 2 - перевірку запустити не вдалося.
 // Не запускати разом з cart.mjs: обидва збирають проєкт.
 //
