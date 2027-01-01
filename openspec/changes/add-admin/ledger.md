@@ -26,3 +26,7 @@ Ruling: `matchedCount` і `insertOne` з E11000 у двійнику бази д�
 Task 1.1: implemented (fad8918..e037762), review pending
 Ruling: 1.2 читає ціни й залишок педалі одночасно — інакше без бази сторінка чекала б удвічі довше за прийняті 5 с — якщо помилка, два запити до бази замість двох поспіль
 Task 1.1: complete (commits fad8918..e037762, review clean)
+Task 1.2: implemented (b7947b1..45534da), review pending
+Task 1.2: minor (deferred): components/Checkout/ProductSummary.tsx - немає постійного тесту шапки з акцією й без; 3.1 перевіряє обидва стани в браузері
+Task 1.2: note for 3.1: подивитися рядок акції в темах педалі й «too much яром», сума 12000 на кнопці
+Task 1.2: complete (commits b7947b1..45534da, review clean)
