@@ -24,6 +24,7 @@ cp .env.local.example .env.local
 | `NOVAPOSHTA_API_KEY` | Кабінет Нової Пошти → Налаштування / Безпека / API |
 | `TELEGRAM_BOT_TOKEN` | Створити бота через [@BotFather](https://t.me/BotFather) |
 | `TELEGRAM_CHAT_ID` | Додати бота в чат менеджерів, відкрити `https://api.telegram.org/bot<TOKEN>/getUpdates`, узяти `chat.id` |
+| `ADMIN_PASSWORD` | Пароль входу в адмінку: придумати самому, щонайменше 12 символів, без пробілів на краях. Порожньо — увійти не можна |
 | `NEXT_PUBLIC_SITE_URL` | Публічний URL сайту (`https://isusneisus.com`) |
 
 ## Команди

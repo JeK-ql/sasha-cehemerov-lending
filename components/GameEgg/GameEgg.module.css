@@ -7,6 +7,10 @@
   overflow: hidden;
   pointer-events: none;
 }
+/* В адмінці яйця немає: воно перекривало б поля. */
+:global(html:has([data-admin])) .stage {
+  display: none;
+}
 .egg {
   --w: 68px;
   position: absolute;
