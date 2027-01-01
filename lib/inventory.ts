@@ -115,6 +115,49 @@ export async function releaseExpiredReservations(db: Db, now = new Date()): Prom
   }
 }
 
+/** Доступні зараз кількості по переданих ключах; чого в базі нема — 0. */
+export async function stockLevels(
+  db: Db,
+  productId: string,
+  keys: string[],
+): Promise<Record<string, number>> {
+  const doc = await inventoryOf(db).findOne({ _id: productId });
+  return Object.fromEntries(keys.map((k) => [k, Math.max(0, doc?.stock[k] ?? 0)]));
+}
+
+/**
+ * Ручна зміна залишку з адмінки: додає (delta > 0) або віднімає одним `$inc`.
+ * Число ніколи не переписується, тож паралельний резерв чи оплата не губляться.
+ * `ok: false` — відняти стільки нема з чого; `stock` — залишок зараз.
+ */
+export async function adjustStock(
+  db: Db,
+  productId: string,
+  key: string,
+  delta: number,
+): Promise<{ ok: boolean; stock: number }> {
+  const field = `stock.${key}`;
+  const apply = () =>
+    inventoryOf(db).findOneAndUpdate(
+      delta < 0 ? { _id: productId, [field]: { $gte: -delta } } : { _id: productId },
+      { $inc: { [field]: delta } },
+      // Документ складу створює лише «+».
+      { upsert: delta > 0, returnDocument: 'after' },
+    );
+
+  let doc: InventoryDoc | null;
+  try {
+    doc = await apply();
+  } catch (err) {
+    // E11000: два перші «+» одночасно, цей нічого не записав — можна повторити.
+    // За будь-якої іншої помилки запис міг дійти.
+    if ((err as { code?: number }).code !== 11000) throw err;
+    doc = await apply();
+  }
+  if (doc) return { ok: true, stock: doc.stock[key] };
+  return { ok: false, stock: (await stockLevels(db, productId, [key]))[key] };
+}
+
 /**
  * Атомарно резервує замовлені кількості. false — товару не вистачає
  * (або документ складу ще не створений seed-скриптом).
@@ -318,13 +361,13 @@ export type RefundResult =
  *   `'refunded-restocked'` — склад уже поповнено, менеджеру нічого робити;
  * - `paid` — склад НЕ інкрементується свідомо: товар могли вже відправити
  *   або він бракований, автоповернення виставило б на продаж одиницю, якої
- *   фізично немає. Менеджер повертає її вручну через `npm run seed:stock`.
+ *   фізично немає. Менеджер додає її вручну в адмінці.
  *   Повертає `'refunded'`;
  * - `released` — резерв уже й так повернутий раніше (Declined/Expired) —
  *   повторно склад не чіпаємо. Повертає `'refunded-already-back'` — це НЕ
- *   те саме, що `'refunded'`: тут одиниця вже фізично на складі, і команда
- *   `seed:stock` менеджеру не потрібна (на відміну від `'refunded'`, де
- *   товар міг піти покупцю).
+ *   те саме, що `'refunded'`: тут одиниця вже фізично на складі, і додавати
+ *   її менеджеру не треба (на відміну від `'refunded'`, де товар міг піти
+ *   покупцю).
  *
  * Якщо жоден із цих трьох статусів не підійшов — це повторний
  * (redelivered) колбек по вже поверненому замовленню. Що сталося зі
@@ -337,7 +380,7 @@ export type RefundResult =
  *   чіпало (paid-гілка). Повертає `'already-refunded'`;
  * - поле відсутнє (документ старого формату, записаний до появи
  *   `stockReturned`) — доля складу невідома. Небезпечно трактувати це як
- *   «не повернено»: так менеджер отримає інструкцію `seed:stock`, яка може
+ *   «не повернено»: так менеджер отримає пораду додати одиницю, яка може
  *   виставити на продаж одиницю, що вже фізично на складі. Повертає
  *   `'already-refunded-unknown'` — менеджер має сам звірити поточний
  *   залишок, а не діяти за типовою інструкцією.
@@ -375,7 +418,7 @@ export async function markOrderRefunded(
   if (existing.stockReturned === true) return 'already-refunded-restocked';
   if (existing.stockReturned === false) return 'already-refunded';
   // Поле відсутнє — документ старого формату. Небезпечний напрямок
-  // невідомого тут — «не повернено» (веде до seed:stock наосліп), тож не
+  // невідомого тут — «не повернено» (веде до додавання наосліп), тож не
   // колапсуємо в already-refunded: віддаємо окремий обережний результат.
   return 'already-refunded-unknown';
 }

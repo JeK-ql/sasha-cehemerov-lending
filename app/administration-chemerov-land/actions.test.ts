@@ -9,7 +9,7 @@ import { readPrices } from '@/lib/prices';
 import { priceList, type StoredPrice } from '@/lib/pricing';
 import { PRODUCTS } from '@/lib/products';
 import { fakeDb } from '@/lib/__tests__/helpers/fakeMongo';
-import { loginAction, savePriceAction } from './actions';
+import { changeStockAction, loginAction, savePriceAction } from './actions';
 
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }));
 vi.mock('next/cache', () => ({
@@ -358,5 +358,168 @@ describe('savePriceAction', () => {
     expect(revalidateTag).toHaveBeenCalledWith('prices', 'max');
     expect(updateTag).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe('changeStockAction', () => {
+  const SESSION_ENDED = 'Вхід завершився. Онови сторінку й увійди знову';
+  const UNKNOWN_ITEM = 'Невідома річ. Онови сторінку';
+  const BAD_AMOUNT = 'Кількість має бути цілим числом від 1 до 1000';
+  const NOT_ENOUGH = 'Стільки немає';
+  const UNSURE = 'Невідомо, чи змінилося. Онови сторінку й звір залишок';
+
+  let inventory: Record<string, unknown>[];
+  let orders: Record<string, unknown>[];
+
+  const change = (delta: unknown, key: unknown = 'TEE_M', productId: unknown = 'DROP02') =>
+    changeStockAction(productId as string, key as string, delta as number);
+
+  const refused = (message: string) => ({ ok: false, message });
+  const drop02 = () => ({ _id: 'DROP02', stock: { TEE_M: 3, TEE_L: 7 } });
+
+  /** Неоплачена заявка на дві TEE_M, час якої минув. */
+  const expired = () => ({
+    _id: 'DROP02-old',
+    productId: 'DROP02',
+    sizes: { TEE_M: 2 },
+    status: 'pending',
+    expiresAt: new Date(Date.now() - 1000),
+  });
+
+  beforeEach(() => {
+    inventory = [drop02()];
+    orders = [];
+    vi.mocked(getDb).mockResolvedValue(fakeDb(inventory, orders));
+    vi.mocked(updateTag).mockClear();
+    vi.mocked(revalidateTag).mockClear();
+    jar.set('admin', createSession(PASSWORD, SECRET, new Date()));
+  });
+
+  it('«+» 10 за залишку 3 дає 13, інші розміри не чіпає', async () => {
+    expect(await change(10)).toEqual({ ok: true, stock: 13 });
+    expect(inventory).toEqual([{ _id: 'DROP02', stock: { TEE_M: 13, TEE_L: 7 } }]);
+    // Сторінки читають склад щоразу з бази, скидати нічого.
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it('«−» 5 за залишку 3 — «Стільки немає» і поточний залишок', async () => {
+    expect(await change(-5)).toEqual({ ok: false, message: NOT_ENOUGH, stock: 3 });
+    expect(inventory).toEqual([drop02()]);
+  });
+
+  it('прострочені резерви звільняються перед зміною', async () => {
+    orders.push(expired());
+
+    // Без двох звільнених одиниць відняти 5 не вийшло б.
+    expect(await change(-5)).toEqual({ ok: true, stock: 0 });
+    expect(orders[0].status).toBe('released');
+  });
+
+  it.each([1000, -1000])('межа %s приймається', async (delta) => {
+    inventory[0] = { _id: 'DROP02', stock: { TEE_M: 1000 } };
+
+    expect(await change(delta)).toEqual({ ok: true, stock: 1000 + delta });
+  });
+
+  it('педаль без документа: «−» не створює його, «+» створює', async () => {
+    inventory.length = 0;
+
+    expect(await change(-1, 'STANDARD', 'PEDAL01')).toEqual({
+      ok: false,
+      message: NOT_ENOUGH,
+      stock: 0,
+    });
+    expect(inventory).toEqual([]);
+    expect(await change(2, 'STANDARD', 'PEDAL01')).toEqual({ ok: true, stock: 2 });
+    expect(inventory).toEqual([{ _id: 'PEDAL01', stock: { STANDARD: 2 } }]);
+  });
+
+  it.each([undefined, 'підроблена'])('без входу (%j) — база не чіпається', async (token) => {
+    jar.clear();
+    if (token) jar.set('admin', token);
+
+    expect(await change(1)).toEqual(refused(SESSION_ENDED));
+    expect(await change(null, null, null)).toEqual(refused(SESSION_ENDED));
+    expect(getDb).not.toHaveBeenCalled();
+    expect(inventory).toEqual([drop02()]);
+  });
+
+  it.each([
+    ['NOPE', 'TEE_M'],
+    ['constructor', 'TEE_M'],
+    ['__proto__', 'TEE_M'],
+    [null, 'TEE_M'],
+    [['DROP02'], 'TEE_M'],
+    ['DROP02', 'МАЛЕНЬКИЙ'],
+    ['DROP02', 'constructor'],
+    ['DROP02', '__proto__'],
+    ['DROP02', 'TEE_M.x'],
+    ['DROP02', ['TEE_M']],
+    ['DROP02', { $ne: null }],
+    ['DROP02', undefined],
+  ])('товар %j, розмір %j — без запису', async (productId, key) => {
+    expect(await changeStockAction(productId as string, key as string, 1)).toEqual(
+      refused(UNKNOWN_ITEM),
+    );
+    expect(getDb).not.toHaveBeenCalled();
+    expect(inventory).toEqual([drop02()]);
+  });
+
+  it('товар, знятий із продажу, — без запису', async () => {
+    const product = PRODUCTS.DROP01 as { forSale: boolean };
+    product.forSale = false;
+    try {
+      expect(await change(1, 'МАЛЕНЬКИЙ', 'DROP01')).toEqual(refused(UNKNOWN_ITEM));
+    } finally {
+      product.forSale = true;
+    }
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 1001, -1001, 1.5, NaN, Infinity, '10', null, undefined, [10]])(
+    'кількість %j — без запису',
+    async (delta) => {
+      expect(await change(delta)).toEqual(refused(BAD_AMOUNT));
+      expect(getDb).not.toHaveBeenCalled();
+      expect(inventory).toEqual([drop02()]);
+    },
+  );
+
+  it('немає зв’язку з базою — невідомо, чи змінилося', async () => {
+    vi.mocked(getDb).mockRejectedValue(new Error('db down'));
+
+    expect(await change(1)).toEqual(refused(UNSURE));
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('не вдалося звільнити резерви — залишок не чіпаємо', async () => {
+    const db = fakeDb(inventory, orders);
+    vi.mocked(getDb).mockResolvedValue({
+      collection: (name: string) =>
+        name === 'orders'
+          ? {
+              find: () => {
+                throw new Error('db down');
+              },
+            }
+          : db.collection(name),
+    } as unknown as Db);
+
+    expect(await change(1)).toEqual(refused(UNSURE));
+    expect(inventory).toEqual([drop02()]);
+  });
+
+  it('помилка запису — невідомо, чи змінилося, і без повтору', async () => {
+    const write = vi.fn().mockRejectedValue(new Error('connection reset'));
+    vi.mocked(getDb).mockResolvedValue({
+      collection: () => ({
+        find: () => ({ toArray: async () => [] }),
+        findOneAndUpdate: write,
+      }),
+    } as unknown as Db);
+
+    expect(await change(1)).toEqual(refused(UNSURE));
+    expect(write).toHaveBeenCalledTimes(1);
   });
 });

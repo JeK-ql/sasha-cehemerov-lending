@@ -15,6 +15,8 @@ import {
   markOrderPaid,
   releaseOrder,
   markOrderRefunded,
+  stockLevels,
+  adjustStock,
   type SizeCounts,
 } from '../inventory';
 import { fakeDb } from './helpers/fakeMongo';
@@ -387,6 +389,117 @@ describe('кілька товарів в одній колекції склад�
   });
 });
 
+describe('stockLevels', () => {
+  it('віддає числа по кожному з переданих ключів; чого нема — 0', async () => {
+    expect(await stockLevels(db, 'DROP01', ['СЕРЕДНІЙ', 'МАШИНА'])).toEqual({
+      СЕРЕДНІЙ: 11,
+      МАШИНА: 0,
+    });
+  });
+
+  it('без документа складу — самі нулі', async () => {
+    expect(await stockLevels(db, 'PEDAL01', ['STANDARD'])).toEqual({ STANDARD: 0 });
+  });
+});
+
+describe('adjustStock', () => {
+  const doc = (id: string) => inventoryDocs.find((d) => d._id === id);
+
+  it('додає й віддає новий залишок, решту розмірів не чіпає', async () => {
+    expect(await adjustStock(db, 'DROP01', 'СЕРЕДНІЙ', 10)).toEqual({ ok: true, stock: 21 });
+    expect(stock()).toEqual(counts(18, 21, 15));
+  });
+
+  it('віднімає рівно до нуля', async () => {
+    expect(await adjustStock(db, 'DROP01', 'СЕРЕДНІЙ', -11)).toEqual({ ok: true, stock: 0 });
+    expect(stock()).toEqual(counts(18, 0, 15));
+  });
+
+  it('відняти більше, ніж є, — відмова з поточним залишком', async () => {
+    expect(await adjustStock(db, 'DROP01', 'СЕРЕДНІЙ', -12)).toEqual({ ok: false, stock: 11 });
+    expect(stock()).toEqual(counts(18, 11, 15));
+  });
+
+  it('товар без документа: «−» відмовляє й не створює його', async () => {
+    expect(await adjustStock(db, 'PEDAL01', 'STANDARD', -1)).toEqual({ ok: false, stock: 0 });
+    expect(doc('PEDAL01')).toBeUndefined();
+  });
+
+  it('товар без документа: перший «+» створює його', async () => {
+    expect(await adjustStock(db, 'PEDAL01', 'STANDARD', 4)).toEqual({ ok: true, stock: 4 });
+    expect(doc('PEDAL01')).toEqual({ _id: 'PEDAL01', stock: { STANDARD: 4 } });
+  });
+
+  it('розмір із пробілом', async () => {
+    expect(await adjustStock(db, 'DROP01', 'СЕРЕДНІЙ ЛОНГ', 5)).toEqual({ ok: true, stock: 5 });
+    expect(await adjustStock(db, 'DROP01', 'СЕРЕДНІЙ ЛОНГ', -2)).toEqual({ ok: true, stock: 3 });
+    expect(stock()).toEqual({ ...counts(18, 11, 15), 'СЕРЕДНІЙ ЛОНГ': 3 });
+  });
+
+  it('резерв між читанням і «+» не губиться', async () => {
+    stock().СЕРЕДНІЙ = 3;
+    expect((await stockLevels(db, 'DROP01', ['СЕРЕДНІЙ'])).СЕРЕДНІЙ).toBe(3);
+    await reserveStock(db, 'DROP01', counts(0, 1, 0));
+
+    expect(await adjustStock(db, 'DROP01', 'СЕРЕДНІЙ', 10)).toEqual({ ok: true, stock: 12 });
+  });
+
+  it('резерв між читанням і «−»: умова звіряється з тим, що є тепер', async () => {
+    stock().СЕРЕДНІЙ = 3;
+    await reserveStock(db, 'DROP01', counts(0, 1, 0));
+
+    expect(await adjustStock(db, 'DROP01', 'СЕРЕДНІЙ', -3)).toEqual({ ok: false, stock: 2 });
+    expect(stock().СЕРЕДНІЙ).toBe(2);
+  });
+
+  /** Db, чий findOneAndUpdate на складі спершу кидає передані помилки. */
+  function failing(...errors: (() => unknown)[]) {
+    const inventory = db.collection('inventory');
+    const update = inventory.findOneAndUpdate.bind(inventory) as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    let calls = 0;
+    const broken = {
+      collection: () => ({
+        findOne: inventory.findOne.bind(inventory),
+        findOneAndUpdate: async (...args: unknown[]) => {
+          const error = errors[calls++];
+          if (error) throw error();
+          return update(...args);
+        },
+      }),
+    } as unknown as Db;
+    return { broken, calls: () => calls };
+  }
+
+  const duplicate = () => Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
+
+  it('два одночасні перші «+»: E11000 повторюється один раз', async () => {
+    // Той, хто встиг першим, уже створив документ із 2.
+    const { broken, calls } = failing(() => {
+      inventoryDocs.push({ _id: 'PEDAL01', stock: { STANDARD: 2 } });
+      return duplicate();
+    });
+
+    expect(await adjustStock(broken, 'PEDAL01', 'STANDARD', 3)).toEqual({ ok: true, stock: 5 });
+    expect(calls()).toBe(2);
+  });
+
+  it('другий E11000 поспіль уже не повторюється', async () => {
+    const { broken, calls } = failing(duplicate, duplicate);
+
+    await expect(adjustStock(broken, 'PEDAL01', 'STANDARD', 3)).rejects.toThrow('E11000');
+    expect(calls()).toBe(2);
+  });
+
+  it('будь-яка інша помилка не повторюється: запис міг дійти', async () => {
+    const { broken, calls } = failing(() => new Error('connection reset'));
+
+    await expect(adjustStock(broken, 'DROP01', 'СЕРЕДНІЙ', 3)).rejects.toThrow('connection reset');
+    expect(calls()).toBe(1);
+  });
+});
+
 describe('markOrderRefunded', () => {
   const order = {
     orderReference: 'PEDAL01-r1',
@@ -459,7 +572,7 @@ describe('markOrderRefunded', () => {
     expect(pedalStock().STANDARD).toBe(10); // резерв уже повернутий
 
     // Відмінне значення від 'refunded' (paid-гілка): тут одиницю вже
-    // повернуто на склад раніше, менеджеру не треба npm run seed:stock —
+    // повернуто на склад раніше, менеджеру не треба додавати її в адмінці —
     // на відміну від paid, де це насправді потрібно.
     expect(await markOrderRefunded(db, order.orderReference)).toBe('refunded-already-back');
     expect(orderDocs[0]).toMatchObject({ status: 'refunded' });

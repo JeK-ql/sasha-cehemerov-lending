@@ -194,9 +194,30 @@ describe('formatPaidMessage', () => {
 describe('formatRefundedMessage', () => {
   it('містить номер, суму і явну інструкцію менеджеру', () => {
     const msg = formatRefundedMessage('PEDAL01-1754200000000ab3z', 3000, 'refunded');
-    expect(msg).toContain('PEDAL01-1754200000000ab3z');
-    expect(msg).toContain('3000');
-    expect(msg).toContain('seed:stock');
+    expect(msg).toBe(
+      [
+        '↩️ <b>Повернення коштів</b>',
+        '<b>№:</b> PEDAL01-1754200000000ab3z',
+        '<b>Сума:</b> 3000 ₴',
+        '',
+        'Одиниця складу автоматично НЕ повернена.',
+        'Якщо товар фізично повернувся у продаж — додайте його в адмінці.',
+      ].join('\n'),
+    );
+  });
+
+  it.each([
+    'refunded',
+    'refunded-restocked',
+    'refunded-already-back',
+    'already-refunded',
+    'already-refunded-restocked',
+    'already-refunded-unknown',
+    'unknown',
+  ] as const)('%s — без команди seed:stock і без адреси адмінки', (result) => {
+    const msg = formatRefundedMessage('PEDAL01-7', 3000, result);
+    expect(msg).not.toContain('seed:stock');
+    expect(msg).not.toContain('administration-chemerov-land');
   });
 
   it('повторний колбек позначається окремо', () => {
@@ -229,19 +250,28 @@ describe('formatRefundedMessage', () => {
     expect(msg).not.toContain('seed:stock');
   });
 
-  it('already-refunded (не restocked) досі радить seed:stock', () => {
+  it('already-refunded (не restocked) радить адмінку й застерігає від подвійного додавання', () => {
     const msg = formatRefundedMessage('PEDAL01-5', 3000, 'already-refunded');
-    expect(msg).toContain('повторний');
-    expect(msg).toContain('seed:stock');
+    expect(msg).toBe(
+      [
+        '↩️ <b>Повернення коштів (повторний колбек)</b>',
+        '<b>№:</b> PEDAL01-5',
+        '<b>Сума:</b> 3000 ₴',
+        '',
+        'Одиниця складу автоматично НЕ повернена.',
+        'Якщо товар фізично повернувся у продаж — додайте його в адмінці.',
+        'Якщо ви вже додали його після першого повідомлення, нічого не робіть.',
+      ].join('\n'),
+    );
   });
 
   // Регрес на баг: документ старого формату без stockReturned не має
-  // мовчки трактуватись як "не повернено" — це видало б менеджеру
-  // seed:stock наосліп і ризикувало поставити на продаж 11-ту одиницю.
-  it('already-refunded-unknown — повторний колбек, доля складу невідома, БЕЗ seed:stock', () => {
+  // мовчки трактуватись як "не повернено" — це видало б менеджеру пораду
+  // додати одиницю наосліп і ризикувало поставити на продаж 11-ту.
+  it('already-refunded-unknown — повторний колбек, доля складу невідома, БЕЗ поради додати', () => {
     const msg = formatRefundedMessage('PEDAL01-6', 3000, 'already-refunded-unknown');
     expect(msg).toContain('повторний');
-    expect(msg).not.toContain('seed:stock');
+    expect(msg).not.toContain('додайте');
     expect(msg).toContain('звірте поточний залишок');
   });
 });

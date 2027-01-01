@@ -12,10 +12,11 @@ import {
 } from '@/lib/adminAuth';
 import { clearAttempts, registerAttempt } from '@/lib/adminLogin';
 import { isLoggedIn } from '@/lib/adminSession';
+import { adjustStock, releaseExpiredReservations } from '@/lib/inventory';
 import { getDb } from '@/lib/mongo';
 import { PRICES_TAG, savePrice } from '@/lib/prices';
 import { parsePriceInput, type PriceInput, type StoredPrice } from '@/lib/pricing';
-import { PRODUCT_IDS, PRODUCTS, priceUnits } from '@/lib/products';
+import { PRODUCT_IDS, PRODUCTS, priceUnits, variantKeys } from '@/lib/products';
 
 /* Кожен експорт тут — публічна дія, яку можна викликати в обхід сторінки. */
 
@@ -88,4 +89,38 @@ export async function savePriceAction(
 
   updateTag(PRICES_TAG);
   return { ok: true, price: parsed.price };
+}
+
+type StockResult =
+  | { ok: true; stock: number }
+  | { ok: false; message: string; stock?: number };
+
+export async function changeStockAction(
+  productId: string,
+  key: string,
+  delta: number,
+): Promise<StockResult> {
+  if (!(await isLoggedIn())) {
+    return { ok: false, message: 'Вхід завершився. Онови сторінку й увійди знову' };
+  }
+
+  // Аргументи — з мережі: у шлях Mongo йдуть лише товар і розмір з реєстру.
+  const id = PRODUCT_IDS.find((p) => p === productId && PRODUCTS[p].forSale);
+  if (!id || !variantKeys(PRODUCTS[id]).includes(key)) {
+    return { ok: false, message: 'Невідома річ. Онови сторінку' };
+  }
+  if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000) {
+    return { ok: false, message: 'Кількість має бути цілим числом від 1 до 1000' };
+  }
+
+  try {
+    const db = await getDb();
+    await releaseExpiredReservations(db);
+    const { ok, stock } = await adjustStock(db, id, key, delta);
+    return ok ? { ok: true, stock } : { ok: false, message: 'Стільки немає', stock };
+  } catch (err) {
+    console.error('admin stock change failed', err);
+    // Той самий текст чекає StockRow: після нього кнопки замикаються.
+    return { ok: false, message: 'Невідомо, чи змінилося. Онови сторінку й звір залишок' };
+  }
 }
