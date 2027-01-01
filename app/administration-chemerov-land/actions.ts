@@ -17,6 +17,7 @@ import { getDb } from '@/lib/mongo';
 import { PRICES_TAG, savePrice } from '@/lib/prices';
 import { parsePriceInput, type PriceInput, type StoredPrice } from '@/lib/pricing';
 import { PRODUCT_IDS, PRODUCTS, priceUnits, variantKeys } from '@/lib/products';
+import { BAD_AMOUNT, STOCK_UNSURE } from './messages';
 
 /* Кожен експорт тут — публічна дія, яку можна викликати в обхід сторінки. */
 
@@ -110,7 +111,7 @@ export async function changeStockAction(
     return { ok: false, message: 'Невідома річ. Онови сторінку' };
   }
   if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000) {
-    return { ok: false, message: 'Кількість має бути цілим числом від 1 до 1000' };
+    return { ok: false, message: BAD_AMOUNT };
   }
 
   try {
@@ -120,7 +121,6 @@ export async function changeStockAction(
     return ok ? { ok: true, stock } : { ok: false, message: 'Стільки немає', stock };
   } catch (err) {
     console.error('admin stock change failed', err);
-    // Той самий текст чекає StockRow: після нього кнопки замикаються.
-    return { ok: false, message: 'Невідомо, чи змінилося. Онови сторінку й звір залишок' };
+    return { ok: false, message: STOCK_UNSURE };
   }
 }

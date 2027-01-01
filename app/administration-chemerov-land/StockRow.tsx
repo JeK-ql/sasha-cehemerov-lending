@@ -3,12 +3,9 @@
 import { useId, useState, useTransition } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { changeStockAction } from './actions';
+import { BAD_AMOUNT, STOCK_UNSURE } from './messages';
 import { ReloadButton } from './ReloadButton';
 import styles from './admin.module.css';
-
-/** Той самий текст віддає changeStockAction: після нього кнопки замкнені. */
-const LOST = 'Невідомо, чи змінилося. Онови сторінку й звір залишок';
-const BAD_AMOUNT = 'Кількість має бути цілим числом від 1 до 1000';
 
 export function StockRow({
   productId,
@@ -29,8 +26,10 @@ export function StockRow({
   const [amount, setAmount] = useState('1');
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
+  /** Замок після невідомого результату: знімає лише оновлення сторінки. */
+  const [unsure, setUnsure] = useState(false);
 
-  const unsure = message?.text === LOST;
+  const shown = unsure ? { text: STOCK_UNSURE, ok: false } : message;
 
   const change = (sign: 1 | -1) => {
     const typed = amount.trim();
@@ -46,8 +45,11 @@ export function StockRow({
         result = await changeStockAction(productId, variantKey, sign * count);
       } catch (err) {
         unstable_rethrow(err); // redirect/notFound обробляє Next
-        result = { ok: false, message: LOST };
+        result = { ok: false, message: STOCK_UNSURE };
       }
+      // Замок — поза переходом: перехід React притримує, доки не скінчаться
+      // всі запити, а тим часом повідомлення встигли б стерти.
+      if (result.ok === false && result.message === STOCK_UNSURE) setUnsure(true);
       // Після await оновлення стану треба знову позначати переходом.
       startTransition(() => {
         if (result.ok === false) {
@@ -64,7 +66,8 @@ export function StockRow({
   };
 
   return (
-    <div className={styles.stock}>
+    // Поля всіх розмірів підписані однаково: з екрана їх розрізняє назва групи.
+    <div role="group" aria-label={name} className={styles.stock}>
       {label && <h3>{label}</h3>}
       <p>Залишок: {stock}</p>
       <label htmlFor={id} className={styles.label}>
@@ -85,9 +88,11 @@ export function StockRow({
           inputMode="numeric"
           autoComplete="off"
           value={amount}
+          // Інакше набране під час запиту стерло б повернення до 1.
+          readOnly={pending}
           onChange={(e) => {
             setAmount(e.target.value);
-            if (!unsure) setMessage(null);
+            setMessage(null);
           }}
           className={styles.input}
         />
@@ -101,11 +106,11 @@ export function StockRow({
           +
         </button>
       </div>
-      <p role="status">{message?.ok && message.text}</p>
+      <p role="status">{shown?.ok && shown.text}</p>
       <p role="alert" className={styles.error}>
-        {message?.ok === false && message.text}
+        {shown?.ok === false && shown.text}
       </p>
-      {message?.text.includes('Онови сторінку') && <ReloadButton />}
+      {shown?.text.includes('Онови сторінку') && <ReloadButton />}
     </div>
   );
 }
