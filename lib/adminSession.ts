@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { ADMIN_COOKIE, verifySession } from './adminAuth';
+import { ADMIN_COOKIE, adminPassword, verifySession } from './adminAuth';
 
 /**
  * Чи має запит чинний вхід. Кличуть і сторінка, і кожна дія адмінки. Окремо
@@ -7,5 +7,5 @@ import { ADMIN_COOKIE, verifySession } from './adminAuth';
  */
 export async function isLoggedIn(): Promise<boolean> {
   const token = (await cookies()).get(ADMIN_COOKIE)?.value;
-  return verifySession(token, process.env.ADMIN_PASSWORD, new Date());
+  return verifySession(token, adminPassword(), process.env.WAYFORPAY_SECRET_KEY, new Date());
 }

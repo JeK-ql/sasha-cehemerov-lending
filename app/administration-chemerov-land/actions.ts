@@ -5,6 +5,7 @@ import {
   ADMIN_COOKIE,
   ADMIN_PATH,
   SESSION_SECONDS,
+  adminPassword,
   createSession,
   passwordMatches,
 } from '@/lib/adminAuth';
@@ -17,8 +18,15 @@ export async function loginAction(
   _prev: { message: string | null },
   formData: FormData,
 ): Promise<{ message: string | null }> {
-  const password = process.env.ADMIN_PASSWORD;
+  const password = adminPassword();
   if (!password) return { message: 'Пароль на сервері ще не заданий' };
+  // Без секрету не підписати cookie. Перевіряємо до пароля, щоб відповідь не
+  // залежала від того, чи його вгадано.
+  const secret = process.env.WAYFORPAY_SECRET_KEY;
+  if (!secret) {
+    console.error('admin login failed: WAYFORPAY_SECRET_KEY is not set');
+    return { message: 'Не вдалося увійти. Спробуй ще раз' };
+  }
 
   try {
     const typed = String(formData.get('password') ?? '');
@@ -29,7 +37,7 @@ export async function loginAction(
     }
     if (!passwordMatches(typed, password)) return { message: 'Неправильний пароль' };
     await clearAttempts(db, ip);
-    (await cookies()).set(ADMIN_COOKIE, createSession(password, new Date()), {
+    (await cookies()).set(ADMIN_COOKIE, createSession(password, secret, new Date()), {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',

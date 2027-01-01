@@ -19,6 +19,8 @@ async function submit(prev: State, formData: FormData): Promise<State> {
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(submit, { message: null });
+  // Порожньо на час запиту, щоб та сама помилка озвучилась і вдруге.
+  const error = pending ? null : state.message;
 
   return (
     <form action={action} className={styles.form}>
@@ -31,11 +33,12 @@ export function LoginForm() {
         type="password"
         autoComplete="current-password"
         required
+        aria-describedby="password-error"
+        aria-invalid={Boolean(error)}
         className={styles.input}
       />
-      {/* Порожній на час запиту, щоб та сама помилка озвучилась і вдруге. */}
-      <p role="alert" className={styles.error}>
-        {pending ? null : state.message}
+      <p id="password-error" role="alert" className={styles.error}>
+        {error}
       </p>
       <button type="submit" disabled={pending} className={styles.button}>
         Увійти

@@ -26,14 +26,25 @@ const isOperators = (cond: unknown): cond is Doc =>
 
 const unknownOperator = (op: string) => new Error(`fakeMongo: невідомий оператор ${op}`);
 
+/**
+ * Різниця для $gte/$lt/$lte. Як у MongoDB, порівнюються лише два числа або дві
+ * дати; null, відсутнє поле чи інший тип дають NaN — не підходить нічому.
+ */
+function difference(actual: unknown, expected: unknown): number {
+  const comparable =
+    (typeof actual === 'number' && typeof expected === 'number') ||
+    (actual instanceof Date && expected instanceof Date);
+  return comparable ? Number(actual) - Number(expected) : NaN;
+}
+
 function compare(actual: unknown, op: string, expected: unknown): boolean {
   switch (op) {
     case '$gte':
-      return Number(actual) >= Number(expected);
+      return difference(actual, expected) >= 0;
     case '$lt':
-      return Number(actual) < Number(expected);
+      return difference(actual, expected) < 0;
     case '$lte':
-      return Number(actual) <= Number(expected);
+      return difference(actual, expected) <= 0;
     case '$ne':
       return actual !== expected;
     case '$exists':
