@@ -30,4 +30,8 @@ describe('двійник бази: порівняння лише в межах �
   ])('%j', async (cond, expected) => {
     expect(await found(cond)).toEqual(expected);
   });
+
+  it.each(['$gte', '$lt', '$lte'])('%s з двома рядками — виняток', async (op) => {
+    await expect(found({ [op]: '1' })).rejects.toThrow('порівняння рядків');
+  });
 });
