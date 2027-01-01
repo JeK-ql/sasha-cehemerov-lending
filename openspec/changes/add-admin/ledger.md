@@ -40,3 +40,10 @@ Task 2.1: minor (deferred to 3.1): README, рядок ADMIN_PASSWORD - вхід 
 Task 2.1: minor (deferred to 3.1): fakeMongo.ts `difference` - MongoDB порівнює й рядки; виняток або точніший коментар
 Task 2.1: note for 3.1: повторити вхід у браузері після виправлення підпису
 Task 2.1: complete (commits 9d442a6..e4704f4, review clean after 1 fix round)
+Task 2.2: implemented (18c78fc..74d09ce), review pending
+Ruling: тексти «Невідома річ. Онови сторінку» і «Акційна ціна: немає → 12000» лишаються - без них випадок без слів - якщо помилка, змінити два рядки
+Task 2.2: minor (deferred to 3.1): PriceForm.tsx - текст підтвердження (`changes`, `payable`) без автотесту; 3.1 звіряє його в браузері рядок у рядок
+Task 2.2: minor (deferred): PriceForm.tsx - фокус не переходить на підтвердження, однакова помилка вдруге не озвучується, поле з помилкою не позначене
+Task 2.2: minor (deferred): PriceForm.tsx - ReloadButton залежить від слів «Онови сторінку» в тексті
+Task 2.2: note for 3.1: завершений вхід, неактивні кнопки під час запиту, фокус перемикача, остаточні відступи
+Task 2.2: complete (commits 18c78fc..74d09ce, review clean)
