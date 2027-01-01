@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { ADMIN_PATH } from '@/lib/adminAuth';
 import { isLoggedIn } from '@/lib/adminSession';
 import { releaseExpiredReservations, stockLevels } from '@/lib/inventory';
@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   alternates: { canonical: ADMIN_PATH },
 };
+
+/** Смуга браузера під світлу сторінку; решта налаштувань — з layout. */
+export const viewport: Viewport = { themeColor: '#ECEFF8' };
 
 /** Блок на кожну річ у продажу, новіші товари вгорі. */
 async function Items() {
@@ -51,16 +54,21 @@ async function Items() {
     );
   }
 
-  return products.flatMap((product) =>
+  const cards = products.flatMap((product) =>
     priceUnits(product).map((unit) => (
-      <section key={unit.id} className={styles.item}>
-        <h2 className={styles.itemTitle}>{unit.title}</h2>
+      <section key={unit.id} className={styles.card}>
         <PriceForm
           unitId={unit.id}
+          title={unit.title}
+          photo={unit.thumb}
           initial={unitPrice(unit, stored)}
           // Без блоків речей сторінка товару ціни не показує.
           saleHint={!product.items}
         />
+        {/* Підпис для очей: з екрана поле кожного розміру має власний. */}
+        <p aria-hidden className={styles.stockHead}>
+          Додати чи відняти, діє одразу
+        </p>
         {unit.variantKeys.map((key) => {
           // Єдиний варіант (педаль) мітки не має.
           const label = product.showVariantPicker
@@ -81,6 +89,7 @@ async function Items() {
       </section>
     )),
   );
+  return <div className={styles.cards}>{cards}</div>;
 }
 
 export default async function AdminPage() {
@@ -91,10 +100,12 @@ export default async function AdminPage() {
     <main data-admin className={styles.page}>
       {loggedIn ? (
         <>
-          <h1 className={styles.title}>Адмінка</h1>
-          <p className={styles.label}>
-            Залишок: скільки ще можна продати. Оплачені, але не відправлені, сюди вже не входять
-          </p>
+          <header className={styles.header}>
+            <h1 className={styles.title}>Адмінка</h1>
+            <p className={styles.label}>
+              Залишок: скільки ще можна продати. Оплачені замовлення вже відняті
+            </p>
+          </header>
           <Items />
         </>
       ) : (

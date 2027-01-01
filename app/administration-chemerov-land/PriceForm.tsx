@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState, useTransition, type FormEvent } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { parsePriceInput, sameStoredPrice, type StoredPrice } from '@/lib/pricing';
@@ -38,12 +39,22 @@ function changes(from: StoredPrice, to: StoredPrice): string[] {
   return lines;
 }
 
+/** Натиснута кнопка зникла разом із фокусом: віддаємо його новому блоку. Якщо
+    власник уже в іншому полі, не чіпаємо. Стабільна, тож React кличе її раз. */
+const focusOnMount = (el: HTMLElement | null) => {
+  if (document.activeElement === document.body) el?.focus();
+};
+
 export function PriceForm({
   unitId,
+  title,
+  photo,
   initial,
   saleHint,
 }: {
   unitId: string;
+  title: string;
+  photo: string | null;
   initial: StoredPrice;
   saleHint: boolean;
 }) {
@@ -51,6 +62,9 @@ export function PriceForm({
   // блока) їх не міняють, бо поля теж лишаються старими.
   const [saved, setSaved] = useState(initial);
   const [fields, setFields] = useState(() => fieldsOf(initial));
+  const [open, setOpen] = useState(false);
+  /** Форму вже відкривали: лише тоді кнопці, що повернулась, дістається фокус. */
+  const [used, setUsed] = useState(false);
   /** Ціна, що чекає на підтвердження. */
   const [next, setNext] = useState<StoredPrice | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
@@ -63,6 +77,15 @@ export function PriceForm({
   const change = (patch: Partial<typeof fields>) => {
     setFields({ ...fields, ...patch });
     setMessage(null);
+  };
+
+  const show = (opened: boolean) => {
+    setOpen(opened);
+    setUsed(true);
+    setNext(null);
+    setFields(fieldsOf(saved));
+    // Про невідомий результат кажемо й далі: «Зараз на сайті» може бути неправдою.
+    setMessage((m) => (m?.text.includes('Онови сторінку') ? m : null));
   };
 
   const review = (event: FormEvent) => {
@@ -93,76 +116,132 @@ export function PriceForm({
         }
         setSaved(result.price);
         setFields(fieldsOf(result.price));
+        setOpen(false);
         setMessage({ text: 'Збережено', ok: true });
       });
     });
 
   return (
     <form onSubmit={review} className={styles.form}>
-      <p>
-        Зараз на сайті: {payable(saved)} грн{saved.saleOn && ', акція'}
-      </p>
-      <label htmlFor={`${unitId}-regular`} className={styles.label}>
-        Звичайна ціна
-      </label>
-      <input
-        id={`${unitId}-regular`}
-        inputMode="numeric"
-        autoComplete="off"
-        value={fields.regular}
-        disabled={locked}
-        onChange={(e) => change({ regular: e.target.value })}
-        className={styles.input}
-      />
-      <label htmlFor={`${unitId}-sale`} className={styles.label}>
-        Акційна ціна
-      </label>
-      <input
-        id={`${unitId}-sale`}
-        inputMode="numeric"
-        autoComplete="off"
-        value={fields.salePrice}
-        disabled={locked}
-        onChange={(e) => change({ salePrice: e.target.value })}
-        className={styles.input}
-      />
-      <label className={styles.switch}>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={fields.saleOn}
-          disabled={locked}
-          onChange={(e) => change({ saleOn: e.target.checked })}
-        />
-        Акція
-      </label>
-      {saleHint && <p className={styles.label}>Акцію видно у вікні замовлення</p>}
-      {dirty && <p className={styles.unsaved}>Не збережено</p>}
-      {next ? (
-        <div className={styles.form}>
-          <ul className={styles.changes}>
-            {changes(saved, next).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <button type="button" disabled={pending} onClick={save} className={styles.button}>
-            Підтвердити
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => setNext(null)}
-            className={`${styles.button} ${styles.secondary}`}
-          >
-            Скасувати
-          </button>
+      <div className={styles.head}>
+        {/* Назва поруч, тож фото для читання з екрана зайве. */}
+        {photo && <Image src={photo} alt="" width={104} height={104} className={styles.photo} />}
+        <div>
+          <h2 className={styles.itemTitle}>{title}</h2>
+          <p className={styles.now}>
+            <span className={styles.label}>Зараз на сайті: </span>
+            <strong>{payable(saved)} грн</strong>
+            {saved.saleOn && (
+              <>
+                {' '}
+                <s>
+                  <span className={styles.srOnly}>замість </span>
+                  {saved.regular}
+                </s>{' '}
+                <span className={styles.sale}>Акція</span>
+              </>
+            )}
+          </p>
         </div>
-      ) : (
-        <button type="submit" disabled={!dirty} className={styles.button}>
-          Зберегти
+      </div>
+      {!open ? (
+        <button
+          ref={used ? focusOnMount : undefined}
+          type="button"
+          onClick={() => show(true)}
+          className={`${styles.button} ${styles.secondary}`}
+        >
+          Змінити ціну чи акцію
         </button>
+      ) : (
+        <div ref={focusOnMount} tabIndex={-1} className={styles.edit}>
+          <div className={styles.prices}>
+            <div>
+              <label htmlFor={`${unitId}-regular`} className={styles.label}>
+                Звичайна ціна
+              </label>
+              <input
+                id={`${unitId}-regular`}
+                inputMode="numeric"
+                autoComplete="off"
+                value={fields.regular}
+                disabled={locked}
+                onChange={(e) => change({ regular: e.target.value })}
+                className={styles.input}
+              />
+            </div>
+            <div>
+              <label htmlFor={`${unitId}-sale`} className={styles.label}>
+                Акційна ціна
+              </label>
+              <input
+                id={`${unitId}-sale`}
+                inputMode="numeric"
+                autoComplete="off"
+                value={fields.salePrice}
+                disabled={locked}
+                onChange={(e) => change({ salePrice: e.target.value })}
+                className={styles.input}
+              />
+            </div>
+          </div>
+          <label className={styles.switch}>
+            Акція
+            <input
+              type="checkbox"
+              role="switch"
+              checked={fields.saleOn}
+              disabled={locked}
+              onChange={(e) => change({ saleOn: e.target.checked })}
+            />
+          </label>
+          {saleHint && (
+            <p className={styles.label}>
+              На сторінці товару акції не видно, лише у вікні замовлення
+            </p>
+          )}
+          {/* Після обриву це невідомо, тож поруч із LOST такого не кажемо. */}
+          {dirty && message?.text !== LOST && <p className={styles.label}>Ще не збережено</p>}
+          {next ? (
+            <div ref={focusOnMount} tabIndex={-1} className={styles.confirm}>
+              <ul className={styles.changes}>
+                {changes(saved, next).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <div className={styles.pair}>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setNext(null)}
+                  className={`${styles.button} ${styles.secondary}`}
+                >
+                  Назад
+                </button>
+                <button type="button" disabled={pending} onClick={save} className={styles.button}>
+                  Зберегти
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={styles.pair}>
+              <button
+                type="button"
+                onClick={() => show(false)}
+                className={`${styles.button} ${styles.secondary}`}
+              >
+                Скасувати
+              </button>
+              <button type="submit" disabled={!dirty} className={styles.button}>
+                Далі
+              </button>
+            </div>
+          )}
+        </div>
       )}
-      <p role="status">{message?.ok && message.text}</p>
+      <p role="status" className={styles.done}>
+        {message?.ok && message.text}
+      </p>
       <p role="alert" className={styles.error}>
         {message?.ok === false && message.text}
       </p>

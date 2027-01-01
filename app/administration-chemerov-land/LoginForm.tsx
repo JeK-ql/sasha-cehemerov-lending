@@ -23,7 +23,8 @@ export function LoginForm() {
   const error = pending ? null : state.message;
 
   return (
-    <form action={action} className={styles.form}>
+    <form action={action} className={`${styles.card} ${styles.login}`}>
+      <h1 className={styles.title}>Вхід для власника</h1>
       <label htmlFor="password" className={styles.label}>
         Пароль
       </label>

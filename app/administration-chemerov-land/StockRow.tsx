@@ -60,7 +60,7 @@ export function StockRow({
         setStock(result.stock);
         setAmount('1');
         // «Було» рахуємо від відповіді: поки сторінка відкрита, могли купити.
-        setMessage({ text: `Було ${result.stock - sign * count}, стало ${result.stock}`, ok: true });
+        setMessage({ text: `Збережено: було ${result.stock - sign * count}, стало ${result.stock}`, ok: true });
       });
     });
   };
@@ -68,21 +68,17 @@ export function StockRow({
   return (
     // Поля всіх розмірів підписані однаково: з екрана їх розрізняє назва групи.
     <div role="group" aria-label={name} className={styles.stock}>
-      {label && <h3>{label}</h3>}
-      <p>Залишок: {stock}</p>
-      <label htmlFor={id} className={styles.label}>
+      <div className={styles.size}>
+        {label && <h3>{label}</h3>}
+        <p className={styles.label}>
+          Залишок: <strong className={stock === 0 ? styles.none : undefined}>{stock}</strong>
+        </p>
+      </div>
+      <label htmlFor={id} className={styles.srOnly}>
         Скільки додати чи відняти
       </label>
+      {/* Поле не між «−» і «+»: там його число читалося б як залишок. */}
       <div className={styles.amount}>
-        <button
-          type="button"
-          aria-label={`Відняти, ${name}`}
-          disabled={pending || unsure}
-          onClick={() => change(-1)}
-          className={`${styles.button} ${styles.secondary}`}
-        >
-          −
-        </button>
         <input
           id={id}
           inputMode="numeric"
@@ -98,15 +94,26 @@ export function StockRow({
         />
         <button
           type="button"
+          aria-label={`Відняти, ${name}`}
+          disabled={pending || unsure}
+          onClick={() => change(-1)}
+          className={`${styles.button} ${styles.secondary}`}
+        >
+          −
+        </button>
+        <button
+          type="button"
           aria-label={`Додати, ${name}`}
           disabled={pending || unsure}
           onClick={() => change(1)}
-          className={styles.button}
+          className={`${styles.button} ${styles.secondary}`}
         >
           +
         </button>
       </div>
-      <p role="status">{shown?.ok && shown.text}</p>
+      <p role="status" className={styles.done}>
+        {shown?.ok && shown.text}
+      </p>
       <p role="alert" className={styles.error}>
         {shown?.ok === false && shown.text}
       </p>

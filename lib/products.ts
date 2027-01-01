@@ -377,6 +377,8 @@ function variantLabel(p: Product, key: string): string {
 export interface PriceUnit {
   id: string;
   title: string;
+  /** Фото для адмінки; null — файлу ще немає. */
+  thumb: string | null;
   variantKeys: string[];
   regular: number;
   salePrice: number | null;
@@ -386,8 +388,9 @@ export function priceUnits(p: Product): PriceUnit[] {
   const groups = p.items?.map((item) => ({
     id: item.sku,
     title: item.title,
+    thumb: item.thumb,
     variantKeys: item.variantKeys,
-  })) ?? [{ id: p.sku, title: p.paymentName, variantKeys: variantKeys(p) }];
+  })) ?? [{ id: p.sku, title: p.paymentName, thumb: p.thumb, variantKeys: variantKeys(p) }];
 
   return groups.map((group) => {
     // Усі варіанти однієї одиниці коштують однаково.

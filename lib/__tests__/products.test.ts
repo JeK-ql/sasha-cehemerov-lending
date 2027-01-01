@@ -224,6 +224,7 @@ describe('priceUnits: чому задають ціну разом', () => {
       {
         id: 'DROP02-TEE',
         title: 'Футболка «Димна Суміш 2017»',
+        thumb: '/thermo-tee-1.webp',
         variantKeys: ['TEE_M', 'TEE_L', 'TEE_XL'],
         regular: 2600,
         salePrice: 2500,
@@ -231,6 +232,7 @@ describe('priceUnits: чому задають ціну разом', () => {
       {
         id: 'DROP02-LONG',
         title: 'Лонгслів «ОБожеМій»',
+        thumb: '/thermo-long-1.webp',
         variantKeys: ['LONG_M', 'LONG_L', 'LONG_XL'],
         regular: 3200,
         salePrice: 3000,
@@ -243,6 +245,7 @@ describe('priceUnits: чому задають ціну разом', () => {
       {
         id: 'DROP01-OVERSIZE',
         title: 'Футболка - too much яром too much долиною',
+        thumb: '/too-much-яром-too-much-долиною.webp',
         variantKeys: ['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'СЕРЕДНІЙ ЛОНГ', 'ВЕЛИКИЙ', 'МАШИНА'],
         regular: 2600,
         salePrice: null,
@@ -252,6 +255,7 @@ describe('priceUnits: чому задають ціну разом', () => {
       {
         id: 'PEDAL01-DYMNA-SUMISH',
         title: 'Педаль Kosko FX × Саша Чемеров - Димна Суміш',
+        thumb: '/pedal-kit.webp',
         variantKeys: ['STANDARD'],
         regular: 13000,
         salePrice: null,

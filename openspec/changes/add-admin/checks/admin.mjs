@@ -218,18 +218,28 @@ function priceForm(page, title) {
   const sale = form.getByLabel('Акційна ціна', { exact: true });
   const toggle = form.getByRole('switch', { name: 'Акція' });
   const button = (name) => form.getByRole('button', { name, exact: true });
+  /** Поля сховані, доки не натиснуто «Змінити ціну чи акцію», і ховаються після збереження. */
+  const edit = async () => {
+    if (!(await regular.count())) await button('Змінити ціну чи акцію').click();
+  };
   return {
     form,
+    edit,
+    discard: button('Скасувати'),
     regular,
     sale,
     toggle,
-    save: button('Зберегти'),
-    confirm: button('Підтвердити'),
-    cancel: button('Скасувати'),
+    save: button('Далі'),
+    confirm: button('Зберегти'),
+    cancel: button('Назад'),
     reload: button('Оновити сторінку'),
-    values: async () => [await regular.inputValue(), await sale.inputValue(), await toggle.isChecked()],
-    now: () => form.getByText(/^Зараз на сайті:/).innerText(),
-    unsaved: () => form.getByText('Не збережено', { exact: true }).count(),
+    values: async () => {
+      await edit();
+      return [await regular.inputValue(), await sale.inputValue(), await toggle.isChecked()];
+    },
+    now: async () =>
+      (await form.locator('p', { hasText: /^Зараз на сайті:/ }).innerText()).replace(/\s+/g, ' ').trim(),
+    unsaved: () => form.getByText('Ще не збережено', { exact: true }).count(),
     error: () => form.getByRole('alert').innerText(),
     done: () => form.getByRole('status').innerText(),
     /** Рядки підтвердження. */
@@ -237,7 +247,7 @@ function priceForm(page, title) {
   };
 }
 
-/** «Зберегти», звірка тексту підтвердження рядок у рядок, «Підтвердити». */
+/** «Далі», звірка тексту підтвердження рядок у рядок, «Зберегти». */
 async function saveAs(ok, name, unit, lines) {
   await unit.save.click();
   ok(`${name}: підтвердження`, await unit.lines(), lines);
@@ -329,6 +339,7 @@ const loginGroups = {
     ok('немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     await enter(page, 'не той пароль');
     ok('неправильний пароль', await until(() => passwordError(page), WRONG_PASSWORD), WRONG_PASSWORD);
+    await page.screenshot({ path: shot('admin-login') });
     ok(
       'поле пароля є, товарів немає',
       [await page.getByLabel('Пароль').count(), await heading(page).count(), await page.locator('section').count()],
@@ -395,6 +406,19 @@ const groups = {
       await page.getByRole('heading', { level: 2 }).allInnerTexts(),
       [TEE, LONG, PEDAL, YAROM],
     );
+    const photos = () =>
+      page.locator('section img').evaluateAll((all) =>
+        all.map((img) => [new URL(img.src).searchParams.get('url'), img.naturalWidth > 0]),
+      );
+    const want = [
+      ['/thermo-tee-1.webp', true],
+      ['/thermo-long-1.webp', true],
+      ['/pedal-kit.webp', true],
+      ['/too-much-яром-too-much-долиною.webp', true],
+    ];
+    await page.locator('section img').last().scrollIntoViewIfNeeded();
+    ok('у кожної речі своє фото', await until(photos, want), want);
+    ok('форми ціни закриті', await page.locator('section form input').count(), 0);
     for (const [title, values, now] of [
       [TEE, ['2600', '2500', false], '2600'],
       [LONG, ['3200', '3000', false], '3200'],
@@ -441,7 +465,7 @@ const groups = {
 
     const row = stockRow(owner.page, `${LONG} L`);
     await row.plus.click();
-    ok('«+» в адмінці', await until(row.done, 'Було 0, стало 1'), 'Було 0, стало 1');
+    ok('«+» в адмінці', await until(row.done, 'Збережено: було 0, стало 1'), 'Збережено: було 0, стало 1');
     await dialog(shop.page).getByRole('button', { name: 'Закрити', exact: true }).click();
     await dialog(shop.page).waitFor({ state: 'detached' });
     await openWindow(shop.page);
@@ -454,7 +478,7 @@ const groups = {
     // На екрані власника досі 1, а штуку вже зарезервовано.
     await row.amount.fill('10');
     await row.plus.click();
-    ok('«+» 10 не затирає продаж', await until(row.done, 'Було 0, стало 10'), 'Було 0, стало 10');
+    ok('«+» 10 не затирає продаж', await until(row.done, 'Збережено: було 0, стало 10'), 'Збережено: було 0, стало 10');
     ok('помилки', shop.state.errors, []);
     await shop.context.close();
   },
@@ -462,16 +486,21 @@ const groups = {
   async 'підтвердження'(ok) {
     const long = priceForm(owner.page, LONG);
     await long.regular.fill('320');
-    ok('є «Не збережено»', await long.unsaved(), 1);
+    ok('є «Ще не збережено»', await long.unsaved(), 1);
     await long.save.click();
     ok('320 замість 3200: рядки', await long.lines(), [
       'Звичайна ціна: 3200 → 320',
       'Покупець платитиме: 3200 → 320 грн',
     ]);
+    ok('і досі «Ще не збережено», а кнопка відмови одна', [await long.unsaved(), await long.discard.count()], [1, 0]);
     ok('поля на час підтвердження закриті', await locked(long.regular, long.sale, long.toggle), [true, true, true]);
     await long.cancel.click();
     ok('скасовано: вписане лишається', await long.values(), ['320', '3000', false]);
     ok('і нічого не записано', [await long.now(), await pricesInDb()], ['Зараз на сайті: 3200 грн', []]);
+    await long.discard.click();
+    ok('«Скасувати» закриває форму', [await long.regular.count(), await long.unsaved()], [0, 0]);
+    ok('фокус повернувся на кнопку', await owner.page.evaluate(() => document.activeElement.textContent), 'Змінити ціну чи акцію');
+    ok('і повертає старі ціни', await long.values(), ['3200', '3000', false]);
 
     await long.regular.fill('3200.5');
     await long.save.click();
@@ -498,7 +527,10 @@ const groups = {
     ok('поки триває запит, обидві кнопки неактивні', await locked(long.confirm, long.cancel), [true, true]);
     held.release();
     ok('збережено', await until(long.done, 'Збережено'), 'Збережено');
-    ok('на сайті 3000', [await long.now(), await long.unsaved()], ['Зараз на сайті: 3000 грн, акція', 0]);
+    ok('на сайті 3000', [await long.now(), await long.unsaved()], ['Зараз на сайті: 3000 грн замість 3200 Акція', 0]);
+    ok('форма закрилась', await long.regular.count(), 0);
+    await long.form.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await owner.page.screenshot({ path: shot('admin-sale') });
     ok('у базі', await pricesInDb(), [{ _id: 'DROP02-LONG', regular: 3200, salePrice: 3000, saleOn: true }]);
 
     const shop = await buyer();
@@ -552,6 +584,7 @@ const groups = {
     ok('покупець бачить', await payText(shop.page), '5600 ГРН (×2)');
 
     const long = priceForm(owner.page, LONG);
+    await long.edit();
     await long.toggle.click();
     await saveAs(ok, 'акцію вимкнено', long, ['Акція: увімкнена → вимкнена', 'Покупець платитиме: 3000 → 3200 грн']);
     ok('акційна ціна лишилась вписаною', await long.values(), ['3200', '3000', false]);
@@ -573,9 +606,11 @@ const groups = {
   async 'та сама сума й застаріла форма'(ok) {
     const late = await openAdmin();
     const old = priceForm(late.page, LONG);
+    await old.edit();
 
     // Третє збереження поспіль із тієї самої форми, без оновлення сторінки.
     const long = priceForm(owner.page, LONG);
+    await long.edit();
     await long.sale.fill('2900');
     await saveAs(ok, 'сума для покупця та сама', long, [
       'Акційна ціна: 3000 → 2900',
@@ -600,6 +635,7 @@ const groups = {
   /** Ціна, якої немає в коді: до оплати вона може дійти лише з бази. */
   async 'нова звичайна ціна'(ok) {
     const long = priceForm(owner.page, LONG);
+    await long.edit();
     await long.regular.fill('3300');
     await saveAs(ok, '3200 → 3300', long, ['Звичайна ціна: 3200 → 3300', 'Покупець платитиме: 3200 → 3300 грн']);
     ok('у базі', await pricesInDb(), [{ _id: 'DROP02-LONG', regular: 3300, salePrice: 2900, saleOn: false }]);
@@ -619,6 +655,7 @@ const groups = {
     ok('помилки', shop.state.errors, []);
     await shop.context.close();
 
+    await long.edit();
     await long.regular.fill('3200');
     await saveAs(ok, 'назад', long, ['Звичайна ціна: 3300 → 3200', 'Покупець платитиме: 3300 → 3200 грн']);
   },
@@ -683,6 +720,7 @@ const groups = {
         [[plain], [], [], pays],
       );
       const unit = priceForm(owner.page, title);
+      await unit.edit();
       await unit.sale.fill(sale);
       await unit.toggle.click();
       await saveAs(ok, `${url} з «немає»`, unit, lines);
@@ -699,6 +737,7 @@ const groups = {
       );
       ok(`${url}: чинна ціна в описі`, after.about.includes(`${sale} ₴`), true);
       // Назад, щоб звірити вікно після акції.
+      await unit.edit();
       await unit.toggle.click();
       await saveAs(ok, `${url} акцію вимкнено`, unit, [
         'Акція: увімкнена → вимкнена',
@@ -721,11 +760,11 @@ const groups = {
     const long = stockRow(page, `${LONG} L`);
     await long.amount.fill('10');
     await long.plus.click();
-    ok('«+» 10', await until(long.done, 'Було 3, стало 13'), 'Було 3, стало 13');
+    ok('«+» 10', await until(long.done, 'Збережено: було 3, стало 13'), 'Збережено: було 3, стало 13');
     ok('число й поле', [await long.left(), await long.amount.inputValue()], ['Залишок: 13', '1']);
     await long.amount.fill('5');
     await long.minus.click();
-    ok('«−» 5', await until(long.done, 'Було 13, стало 8'), 'Було 13, стало 8');
+    ok('«−» 5', await until(long.done, 'Збережено: було 13, стало 8'), 'Збережено: було 13, стало 8');
     await long.amount.fill('9');
     await long.minus.click();
     ok('«−» більше, ніж є', await until(long.error, NOT_ENOUGH), NOT_ENOUGH);
@@ -745,7 +784,7 @@ const groups = {
     ok('подвійний дотик: кнопки неактивні', await locked(tee.minus, tee.plus), [true, true]);
     await tap(page, tee.plus);
     held.release();
-    ok('і додано раз', await until(tee.done, 'Було 3, стало 4'), 'Було 3, стало 4');
+    ok('і додано раз', await until(tee.done, 'Збережено: було 3, стало 4'), 'Збережено: було 3, стало 4');
     ok('один запит', state.actions.length - sent, 1);
     ok(
       'у базі змінено лише два розміри',
@@ -774,7 +813,7 @@ const groups = {
     await tap(page, a.amount);
     await page.keyboard.type('2');
     slow.release();
-    ok('Б завершився звичайно', await until(b.done, 'Було 7, стало 8'), 'Було 7, стало 8');
+    ok('Б завершився звичайно', await until(b.done, 'Збережено: було 7, стало 8'), 'Збережено: було 7, стало 8');
     ok('кнопки Б знову активні', await until(() => locked(b.minus, b.plus), [false, false]), [false, false]);
     ok('А лишається заблокованим із попередженням', [await a.error(), ...(await locked(a.minus, a.plus))], [
       STOCK_UNSURE,
@@ -795,11 +834,12 @@ const groups = {
     const row = stockRow(page, `${TEE} XL`);
     const snapshot = async () => [await pricesInDb(), await stockInDb('DROP02')];
     await row.plus.click();
-    ok('«+» із входом', await until(row.done, 'Було 2, стало 3'), 'Було 2, стало 3');
+    ok('«+» із входом', await until(row.done, 'Збережено: було 2, стало 3'), 'Збережено: було 2, стало 3');
     const before = await snapshot();
 
     await context.clearCookies();
     const tee = priceForm(page, TEE);
+    await tee.edit();
     await tee.regular.fill('1');
     await tee.sale.fill('');
     await tee.save.click();
@@ -844,7 +884,7 @@ const groups = {
       }),
     );
     ok(
-      '«−», поле й «+» в один рядок',
+      'поле, «−» і «+» в один рядок',
       [rows.length, rows.every((r) => r.line && r.order && r.inside)],
       [12, true],
     );
@@ -860,10 +900,13 @@ const groups = {
           .map(([name, { width, height }]) => `${name}: ${width}×${height}`);
         return [targets.length, bad];
       });
-    // По 4 на кожну з 4 форм ціни й по 3 на кожен із 12 розмірів.
-    ok('цілі дотику щонайменше 44px', await small(), [52, []]);
+    // «Змінити ціну чи акцію» на кожній із 4 речей і по 3 цілі на кожен із 12 розмірів.
+    ok('цілі дотику щонайменше 44px', await small(), [40, []]);
 
     const tee = priceForm(page, TEE);
+    await tee.edit();
+    ok('і у відкритій формі', await small(), [44, []]);
+    ok('360px з формою: немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     const ring = () =>
       tee.toggle.evaluate((el) => {
         const { outlineStyle, outlineWidth } = getComputedStyle(el);
@@ -876,17 +919,22 @@ const groups = {
 
     await page.keyboard.press('Space');
     await tee.save.click();
-    ok('і в підтвердженні цілі не менші', await small(), [53, []]);
+    ok('і в підтвердженні цілі не менші', await small(), [44, []]);
     await page.setViewportSize({ width: 390, height: 844 });
     ok('390px: немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     await page.screenshot({ path: shot('admin-confirm-390x844') });
     await tee.cancel.click();
+    await page.screenshot({ path: shot('admin-edit-390x844') });
     await page.reload({ waitUntil: 'networkidle' });
     await page.screenshot({ path: shot('admin-390x844') });
+    // Фото нижче екрана вантажаться ліниво: до знімка всієї сторінки їх треба прогорнути.
+    for (const img of await page.locator('section img').all()) await img.scrollIntoViewIfNeeded();
+    await page.waitForLoadState('networkidle');
     await page.screenshot({ path: shot('admin-390-full'), fullPage: true });
     await page.setViewportSize({ width: 1280, height: 800 });
     ok('1280px: немає горизонтального скролу', await sidewaysScroll(page), [0, true]);
     await page.screenshot({ path: shot('admin-1280x800') });
+    await page.screenshot({ path: shot('admin-1280-full'), fullPage: true });
     ok('помилки', state.errors, []);
     await context.close();
   },
@@ -894,6 +942,7 @@ const groups = {
   async 'база зупинена'(ok) {
     const { context, page, newPage, state } = await openAdmin();
     const long = priceForm(page, LONG);
+    await long.edit();
     await long.toggle.click();
     await saveAs(ok, 'акція перед зупинкою', long, [
       'Акція: вимкнена → увімкнена',
@@ -902,6 +951,7 @@ const groups = {
     const sale = [200, 2, ['Знижка2900 грн замість 3200']];
     ok('головна', await openHome(), sale);
 
+    await long.edit();
     await long.regular.fill('3300');
     await long.save.click();
     const second = await newPage();
@@ -917,7 +967,7 @@ const groups = {
       row.plus.click(),
     ]);
     ok('ціна: повідомлення', await until(long.error, PRICE_UNSURE), PRICE_UNSURE);
-    ok('ціна: вписане на місці', [await long.values(), await long.unsaved()], [['3300', '2900', true], 1]);
+    ok('ціна: вписане на місці', [await long.values(), await long.unsaved()], [['3300', '2900', true], 0]);
     ok('ціна: є «Оновити сторінку»', await long.reload.count(), 1);
     // Обрив не дав би відповіді зовсім. Кирилицю тут не звірити: тип відповіді
     // без кодування, і Chrome віддає її літери зіпсованими.
