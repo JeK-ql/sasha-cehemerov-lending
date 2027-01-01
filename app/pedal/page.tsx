@@ -37,23 +37,27 @@ async function remainingPedals(): Promise<number> {
   }
 }
 
-export const metadata: Metadata = {
-  title: 'Димна Суміш - фузз-педаль Kosko FX × Саша Чемеров, лімітована серія 10 шт.',
-  // Ціна з реєстру — опис збігається з чекаутом.
-  description:
-    `Фузз-дисторшн «Димна Суміш» на основі схеми EarthQuaker Devices Hizumitas. Ручна робота, тираж 10 екземплярів. ${product.price} ₴, доставка по Україні та за кордон.`,
-  alternates: { canonical: '/pedal' },
-  openGraph: {
-    title: 'Димна Суміш - фузз-педаль Kosko FX × Саша Чемеров',
-    description: `Лімітована серія 10 екземплярів. Ручна робота. ${product.price} ₴.`,
-    url: `${SITE_URL}${product.path}`,
-    siteName: 'isusneisus.com',
-    locale: 'uk_UA',
-    type: 'website',
-    // Без images шер у Instagram/Telegram/Facebook рендериться як голий текст.
-    images: [product.ogImage!],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // Чинна ціна з бази — опис збігається з чекаутом.
+  const { current } = (await shopPrices(product))[product.variants[0].key];
+
+  return {
+    title: 'Димна Суміш - фузз-педаль Kosko FX × Саша Чемеров, лімітована серія 10 шт.',
+    description:
+      `Фузз-дисторшн «Димна Суміш» на основі схеми EarthQuaker Devices Hizumitas. Ручна робота, тираж 10 екземплярів. ${current} ₴, доставка по Україні та за кордон.`,
+    alternates: { canonical: '/pedal' },
+    openGraph: {
+      title: 'Димна Суміш - фузз-педаль Kosko FX × Саша Чемеров',
+      description: `Лімітована серія 10 екземплярів. Ручна робота. ${current} ₴.`,
+      url: `${SITE_URL}${product.path}`,
+      siteName: 'isusneisus.com',
+      locale: 'uk_UA',
+      type: 'website',
+      // Без images шер у Instagram/Telegram/Facebook рендериться як голий текст.
+      images: [product.ogImage!],
+    },
+  };
+}
 
 // Сторінка кислотно-зелена від краю до краю, тому смуга браузера збігається
 // з нею, а не зі світлим кольором решти сайту (він у app/layout.tsx).
@@ -99,11 +103,13 @@ export default async function PedalPage({ searchParams }: { searchParams: Search
   const { paid, ref } = await searchParams;
   const thankState = paid === '1' ? 'ok' : paid === '0' ? 'fail' : null;
   const orderRef = ref && ORDER_REF_RE.test(ref) ? ref : undefined;
+  // Залишок і ціни читаються разом: лежача база коштує один таймаут, а не два.
+  const [remaining, prices] = await Promise.all([remainingPedals(), shopPrices(product)]);
   // Тираж лишається 10, під ним у модалці — живий залишок.
-  const liveProduct = withPedalRemaining(product, await remainingPedals());
+  const liveProduct = withPedalRemaining(product, remaining);
 
   return (
-    <CheckoutProvider product={liveProduct} prices={await shopPrices(liveProduct)}>
+    <CheckoutProvider product={liveProduct} prices={prices}>
       {/* Перехід «зін-флаєр» (див. globals.css): сторінка-зін заїжджає знизу
           поверх головної і так само падає вниз на зворотному шляху. Для решти
           навігацій (browser back, /offer) default="none" вимикає анімацію. */}
@@ -147,7 +153,7 @@ export default async function PedalPage({ searchParams }: { searchParams: Search
       </ViewTransition>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd(product)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd(product, prices)) }}
       />
     </CheckoutProvider>
   );

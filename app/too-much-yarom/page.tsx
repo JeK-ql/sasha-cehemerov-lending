@@ -18,22 +18,26 @@ const product = PRODUCTS.DROP01;
 const POSTER = '/video.jpg';
 
 const title = 'Футболка «too much яром too much долиною» - Саша Чемеров';
-const description = `Чорна оверсайз-футболка: терновий вінок спереду, готичний напис на спині. ${product.price} ₴, доставка Новою Поштою по Україні.`;
 
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: product.path },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const { current } = (await shopPrices(product))[product.variants[0].key];
+  const description = `Чорна оверсайз-футболка: терновий вінок спереду, готичний напис на спині. ${current} ₴, доставка Новою Поштою по Україні.`;
+
+  return {
     title,
     description,
-    url: `${SITE_URL}${product.path}`,
-    siteName: 'isusneisus.com',
-    locale: 'uk_UA',
-    type: 'website',
-    images: [product.ogImage!],
-  },
-};
+    alternates: { canonical: product.path },
+    openGraph: {
+      title,
+      description,
+      url: `${SITE_URL}${product.path}`,
+      siteName: 'isusneisus.com',
+      locale: 'uk_UA',
+      type: 'website',
+      images: [product.ogImage!],
+    },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: '#FAFAFA',
@@ -47,9 +51,10 @@ export default async function YaromPage({ searchParams }: { searchParams: Search
   const { paid, ref } = await searchParams;
   const thankState = paid === '1' ? 'ok' : paid === '0' ? 'fail' : null;
   const orderRef = ref && ORDER_REF_RE.test(ref) ? ref : undefined;
+  const prices = await shopPrices(product);
 
   return (
-    <CheckoutProvider product={product} prices={await shopPrices(product)}>
+    <CheckoutProvider product={product} prices={prices}>
       {/* Перехід «зін-флаєр» (див. globals.css): з головної сторінка заїжджає
           знизу, а коли звідси відкривають педаль, лишається під нею. */}
       <ViewTransition
@@ -88,7 +93,7 @@ export default async function YaromPage({ searchParams }: { searchParams: Search
       </ViewTransition>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd(product)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd(product, prices)) }}
       />
     </CheckoutProvider>
   );

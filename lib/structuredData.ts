@@ -69,8 +69,10 @@ function offerLd(f: ProductLdFields) {
   };
 }
 
-/** Товар з однією ціною (педаль). */
-export function productLd(product: Product) {
+/** Товар з однією ціною (педаль, «too much яром»). */
+export function productLd(product: Product, prices: PriceList) {
+  // Усі варіанти такого товару коштують однаково.
+  const { current } = prices[product.variants[0].key];
   return offerLd({
     id: product.id,
     name: product.name,
@@ -82,7 +84,7 @@ export function productLd(product: Product) {
     size: product.showVariantPicker ? variantKeys(product) : undefined,
     path: product.path,
     currency: product.currency,
-    price: product.price,
+    price: current,
   });
 }
 

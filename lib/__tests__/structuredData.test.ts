@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dropItemLd, organizationLd, productLd } from '../structuredData';
+import { shopPrices } from '../prices';
 import { priceList, type StoredPrices } from '../pricing';
 import { SITE_URL } from '../config';
 import { SOCIAL_LINKS } from '../socials';
-import { PRODUCTS, type DropItem } from '../products';
+import { PRODUCTS, type DropItem, type Product } from '../products';
+import { generateMetadata as pedalMetadata } from '../../app/pedal/page';
+import { generateMetadata as yaromMetadata } from '../../app/too-much-yarom/page';
+
+vi.mock('../prices', () => ({ shopPrices: vi.fn() }));
 
 const SALE: StoredPrices = {
   'DROP02-TEE': { regular: 2600, salePrice: 2500, saleOn: true },
@@ -13,16 +18,18 @@ const NO_SALE: StoredPrices = {};
 const [tee, long] = PRODUCTS.DROP02.items!;
 const itemLd = (item: DropItem, stored: StoredPrices) =>
   dropItemLd(PRODUCTS.DROP02, item, priceList(PRODUCTS.DROP02, stored));
+const ldFor = (product: Product, stored: StoredPrices = NO_SALE) =>
+  productLd(product, priceList(product, stored));
 
 describe('structuredData', () => {
   it('усі URL зображень Product — тільки ASCII (без сирої кирилиці)', () => {
-    for (const url of productLd(PRODUCTS.DROP01).image ?? []) {
+    for (const url of ldFor(PRODUCTS.DROP01).image ?? []) {
       expect(url).toMatch(/^https:\/\/[\x21-\x7E]+$/);
     }
   });
 
   it('shippingDetails не бреше про безкоштовну доставку', () => {
-    expect(productLd(PRODUCTS.DROP01).offers.shippingDetails).not.toHaveProperty('shippingRate');
+    expect(ldFor(PRODUCTS.DROP01).offers.shippingDetails).not.toHaveProperty('shippingRate');
   });
 
   it('Organization має sameAs з усіх соцпрофілів', () => {
@@ -31,18 +38,18 @@ describe('structuredData', () => {
   });
 
   it('Product.size відповідає SIZES з конфігу', () => {
-    expect(productLd(PRODUCTS.DROP01).size).toEqual(['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'СЕРЕДНІЙ ЛОНГ', 'ВЕЛИКИЙ', 'МАШИНА']);
+    expect(ldFor(PRODUCTS.DROP01).size).toEqual(['МАЛЕНЬКИЙ', 'СЕРЕДНІЙ', 'СЕРЕДНІЙ ЛОНГ', 'ВЕЛИКИЙ', 'МАШИНА']);
   });
 
   it('return policy does not falsely claim free returns', () => {
-    expect(productLd(PRODUCTS.DROP01).offers.hasMerchantReturnPolicy.returnFees).toBe(
+    expect(ldFor(PRODUCTS.DROP01).offers.hasMerchantReturnPolicy.returnFees).toBe(
       'https://schema.org/ReturnShippingFees',
     );
   });
 
   describe('productLd', () => {
     it('будує розмітку під конкретний товар', () => {
-      const ld = productLd(PRODUCTS.PEDAL01);
+      const ld = ldFor(PRODUCTS.PEDAL01);
       expect(ld.name).toBe('Димна Суміш');
       expect(ld.sku).toBe('PEDAL01-DYMNA-SUMISH');
       expect(ld.offers.price).toBe(String(PRODUCTS.PEDAL01.price));
@@ -51,8 +58,8 @@ describe('structuredData', () => {
     });
 
     it('одноваріантний товар не декларує розмірів', () => {
-      expect(productLd(PRODUCTS.PEDAL01).size).toBeUndefined();
-      expect(productLd(PRODUCTS.DROP01).size).toEqual([
+      expect(ldFor(PRODUCTS.PEDAL01).size).toBeUndefined();
+      expect(ldFor(PRODUCTS.DROP01).size).toEqual([
         'МАЛЕНЬКИЙ',
         'СЕРЕДНІЙ',
         'СЕРЕДНІЙ ЛОНГ',
@@ -66,7 +73,26 @@ describe('structuredData', () => {
       // (комміт з фото педалі), тому тут — синтетичний товар без картинки,
       // щоб перевірити саме гілку `ogImage: null` у productLd.
       const productWithoutImage = { ...PRODUCTS.PEDAL01, ogImage: null };
-      expect(productLd(productWithoutImage).image).toBeUndefined();
+      expect(ldFor(productWithoutImage).image).toBeUndefined();
+    });
+
+    it('педаль з акцією 12000 і без неї 13000, без строку дії ціни', () => {
+      const onSale = ldFor(PRODUCTS.PEDAL01, {
+        'PEDAL01-DYMNA-SUMISH': { regular: 13000, salePrice: 12000, saleOn: true },
+      }).offers;
+      expect(onSale.price).toBe('12000');
+      expect(onSale).not.toHaveProperty('priceValidUntil');
+
+      const regular = ldFor(PRODUCTS.PEDAL01).offers;
+      expect(regular.price).toBe('13000');
+      expect(regular).not.toHaveProperty('priceValidUntil');
+    });
+
+    it('«too much яром» з акцією коштує 2000', () => {
+      const ld = ldFor(PRODUCTS.DROP01, {
+        'DROP01-OVERSIZE': { regular: 2600, salePrice: 2000, saleOn: true },
+      });
+      expect(ld.offers.price).toBe('2000');
     });
   });
 
@@ -101,10 +127,37 @@ describe('structuredData', () => {
       expect(teeLd['@id']).not.toBe(longLd['@id']);
     });
   });
+});
 
-  it('педаль коштує 13000 без priceValidUntil', () => {
-    const { offers } = productLd(PRODUCTS.PEDAL01);
-    expect(offers.price).toBe('13000');
-    expect(offers).not.toHaveProperty('priceValidUntil');
+describe('метадані сторінок', () => {
+  const shopHas = (product: Product, stored: StoredPrices) =>
+    vi.mocked(shopPrices).mockResolvedValue(priceList(product, stored));
+
+  it('педаль з ціною 14000: вона в обох описах', async () => {
+    shopHas(PRODUCTS.PEDAL01, {
+      'PEDAL01-DYMNA-SUMISH': { regular: 14000, salePrice: null, saleOn: false },
+    });
+
+    const meta = await pedalMetadata();
+
+    expect(meta.description).toBe(
+      'Фузз-дисторшн «Димна Суміш» на основі схеми EarthQuaker Devices Hizumitas. Ручна робота, тираж 10 екземплярів. 14000 ₴, доставка по Україні та за кордон.',
+    );
+    expect(meta.openGraph!.description).toBe(
+      'Лімітована серія 10 екземплярів. Ручна робота. 14000 ₴.',
+    );
+  });
+
+  it('«too much яром» з акцією 2000: вона в обох описах', async () => {
+    shopHas(PRODUCTS.DROP01, {
+      'DROP01-OVERSIZE': { regular: 2600, salePrice: 2000, saleOn: true },
+    });
+
+    const meta = await yaromMetadata();
+
+    const expected =
+      'Чорна оверсайз-футболка: терновий вінок спереду, готичний напис на спині. 2000 ₴, доставка Новою Поштою по Україні.';
+    expect(meta.description).toBe(expected);
+    expect(meta.openGraph!.description).toBe(expected);
   });
 });

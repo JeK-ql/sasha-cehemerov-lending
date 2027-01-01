@@ -342,7 +342,11 @@ export function CheckoutForm({ product }: { product: Product }) {
         ))
       ) : (
         <>
-          <ProductSummary product={product} sizes={shown.payable} />
+          <ProductSummary
+            product={product}
+            sizes={shown.payable}
+            price={prices[product.variants[0].key]}
+          />
           {product.showVariantPicker && (
             <VariantPicker
               product={product}

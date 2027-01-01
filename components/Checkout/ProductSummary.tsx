@@ -7,10 +7,29 @@ import { isOnSale, type VariantPrice } from '@/lib/pricing';
 import { PhotoCarousel } from './PhotoCarousel';
 import styles from './CheckoutModal.module.css';
 
-/** Та сама шапка для однієї речі дропу: карусель фото, назва, матеріал і ціна. */
-export function ItemSummary({ item, price }: { item: DropItem; price: VariantPrice }) {
+/** Рядок ціни; з акцією — ще й закреслена стара та «Знижка». */
+function PriceRow({ price, currency }: { price: VariantPrice; currency: 'грн' | '₴' }) {
   const onSale = isOnSale(price);
 
+  return (
+    <div className={styles.itemPrice}>
+      {onSale && (
+        <s className={styles.itemRegular}>
+          <span className={styles.srOnly}>Стара ціна: </span>
+          {price.regular} {currency}
+        </s>
+      )}
+      <span>
+        {onSale && <span className={styles.srOnly}>Ціна зі знижкою: </span>}
+        {price.current} {currency}
+      </span>
+      {onSale && <span className={styles.saleNote}>Знижка</span>}
+    </div>
+  );
+}
+
+/** Та сама шапка для однієї речі дропу: карусель фото, назва, матеріал і ціна. */
+export function ItemSummary({ item, price }: { item: DropItem; price: VariantPrice }) {
   return (
     <div className={`${styles.order} ${styles.itemOrder}`}>
       <PhotoCarousel item={item} />
@@ -19,19 +38,7 @@ export function ItemSummary({ item, price }: { item: DropItem; price: VariantPri
         <div className={`${styles.orderMeta} mono`}>
           {item.material[0].toUpperCase() + item.material.slice(1)} · {item.warmthNote}
         </div>
-        <div className={styles.itemPrice}>
-          {onSale && (
-            <s className={styles.itemRegular}>
-              <span className={styles.srOnly}>Стара ціна: </span>
-              {price.regular} грн
-            </s>
-          )}
-          <span>
-            {onSale && <span className={styles.srOnly}>Ціна зі знижкою: </span>}
-            {price.current} грн
-          </span>
-          {onSale && <span className={styles.saleNote}>Знижка</span>}
-        </div>
+        <PriceRow price={price} currency="грн" />
       </div>
     </div>
   );
@@ -45,10 +52,13 @@ export function ItemSummary({ item, price }: { item: DropItem; price: VariantPri
 export function ProductSummary({
   product,
   sizes,
+  price,
 }: {
   product: Product;
   sizes: Record<string, number>;
+  price: VariantPrice;
 }) {
+  const onSale = isOnSale(price);
   const chosen = variantKeys(product).filter((k) => (sizes[k] ?? 0) > 0);
   // metaLabel («OVERSIZE» тощо) завжди йде першим, навіть коли ще нічого
   // не обрано — так само, як робив нерозрізаний CheckoutForm.
@@ -96,9 +106,14 @@ export function ProductSummary({
               <span>{product.name.toUpperCase()}</span>
             )}
           </div>
-          <div className={`${styles.orderMeta} mono`}>
-            {product.showVariantPicker ? metaParts.join(' · ') : `${product.price} ₴`}
-          </div>
+          {/* Без вибору розміру ціна стоїть у цьому рядку; з акцією замість
+              нього — рядок ціни нижче. */}
+          {(product.showVariantPicker || !onSale) && (
+            <div className={`${styles.orderMeta} mono`}>
+              {product.showVariantPicker ? metaParts.join(' · ') : `${price.current} ₴`}
+            </div>
+          )}
+          {onSale && <PriceRow price={price} currency="₴" />}
         </div>
       </div>
 
