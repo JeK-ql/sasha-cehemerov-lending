@@ -62,3 +62,45 @@ export function cartTotal(prices: PriceList, sizes: Record<string, number>): num
     0,
   );
 }
+
+/** Чи ті самі налаштування. `b` приходить і з клієнта, тому може бути чим завгодно. */
+export function sameStoredPrice(a: StoredPrice, b: StoredPrice): boolean {
+  return a.regular === b?.regular && a.salePrice === b.salePrice && a.saleOn === b.saleOn;
+}
+
+/** Поля форми ціни такими, як їх вписали. */
+export interface PriceInput {
+  regular: string;
+  salePrice: string;
+  saleOn: boolean;
+}
+
+const MAX_PRICE = 1_000_000;
+const BAD_PRICE = { message: 'Ціна має бути цілим числом від 1 до 1 000 000' };
+
+/** Лише цифри, пробіли між ними (і нерозривні) не заважають; null — не ціна. */
+function parseAmount(text: string): number | null {
+  const digits = text.replace(/\s/g, '');
+  const value = Number(digits);
+  return /^\d+$/.test(digits) && value >= 1 && value <= MAX_PRICE ? value : null;
+}
+
+/**
+ * Перевірка вводу, спільна для форми й сервера. На сервері типам вірити не
+ * можна: усе, що не два рядки й прапорець, — відмова.
+ */
+export function parsePriceInput(input: PriceInput): { price: StoredPrice } | { message: string } {
+  const { regular, salePrice, saleOn } = input ?? ({} as PriceInput);
+  if (typeof regular !== 'string' || typeof salePrice !== 'string' || typeof saleOn !== 'boolean') {
+    return BAD_PRICE;
+  }
+
+  const full = parseAmount(regular);
+  const empty = salePrice.trim() === '';
+  const sale = empty ? null : parseAmount(salePrice);
+  if (full === null || (!empty && sale === null)) return BAD_PRICE;
+  if (saleOn && (sale === null || sale >= full)) {
+    return { message: 'Акційна ціна має бути меншою за звичайну' };
+  }
+  return { price: { regular: full, salePrice: sale, saleOn } };
+}

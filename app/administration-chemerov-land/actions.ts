@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidateTag, updateTag } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import {
   ADMIN_COOKIE,
@@ -10,7 +11,11 @@ import {
   passwordMatches,
 } from '@/lib/adminAuth';
 import { clearAttempts, registerAttempt } from '@/lib/adminLogin';
+import { isLoggedIn } from '@/lib/adminSession';
 import { getDb } from '@/lib/mongo';
+import { PRICES_TAG, savePrice } from '@/lib/prices';
+import { parsePriceInput, type PriceInput, type StoredPrice } from '@/lib/pricing';
+import { PRODUCT_IDS, PRODUCTS, priceUnits } from '@/lib/products';
 
 /* Кожен експорт тут — публічна дія, яку можна викликати в обхід сторінки. */
 
@@ -49,4 +54,38 @@ export async function loginAction(
     console.error('admin login failed', err);
     return { message: 'Не вдалося увійти. Спробуй ще раз' };
   }
+}
+
+type SaveResult = { ok: true; price: StoredPrice } | { ok: false; message: string };
+
+const refuse = (message: string): SaveResult => ({ ok: false, message });
+
+export async function savePriceAction(
+  unitId: string,
+  input: PriceInput,
+  seen: StoredPrice,
+): Promise<SaveResult> {
+  if (!(await isLoggedIn())) return refuse('Вхід завершився. Онови сторінку й увійди знову');
+
+  const unit = PRODUCT_IDS.filter((id) => PRODUCTS[id].forSale)
+    .flatMap((id) => priceUnits(PRODUCTS[id]))
+    .find((u) => u.id === unitId);
+  if (!unit) return refuse('Невідома річ. Онови сторінку');
+
+  const parsed = parsePriceInput(input);
+  if (!('price' in parsed)) return refuse(parsed.message);
+
+  let outcome: 'saved' | 'changed';
+  try {
+    outcome = await savePrice(await getDb(), unit, parsed.price, seen);
+  } catch (err) {
+    console.error('admin price save failed', err);
+    // Запис міг дійти. Не updateTag: той перемалював би сторінку й стер вписане.
+    revalidateTag(PRICES_TAG, 'max');
+    return refuse('Невідомо, чи збережено. Онови сторінку й перевір ціну');
+  }
+  if (outcome === 'changed') return refuse('Ціну вже змінили. Онови сторінку');
+
+  updateTag(PRICES_TAG);
+  return { ok: true, price: parsed.price };
 }

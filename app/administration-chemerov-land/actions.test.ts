@@ -1,13 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { revalidateTag, updateTag } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import type { Db } from 'mongodb';
 import { createSession } from '@/lib/adminAuth';
 import { getDb } from '@/lib/mongo';
 import { isLoggedIn } from '@/lib/adminSession';
+import { readPrices } from '@/lib/prices';
+import { priceList, type StoredPrice } from '@/lib/pricing';
+import { PRODUCTS } from '@/lib/products';
 import { fakeDb } from '@/lib/__tests__/helpers/fakeMongo';
-import { loginAction } from './actions';
+import { loginAction, savePriceAction } from './actions';
 
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }));
+vi.mock('next/cache', () => ({
+  unstable_cache: (load: unknown) => load,
+  updateTag: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
 vi.mock('@/lib/mongo', () => ({ getDb: vi.fn() }));
 
 const PASSWORD = 'довгий-пароль-власника';
@@ -202,5 +211,152 @@ describe('isLoggedIn', () => {
     vi.stubEnv(name, value);
 
     expect(await isLoggedIn()).toBe(false);
+  });
+});
+
+describe('savePriceAction', () => {
+  const SESSION_ENDED = 'Вхід завершився. Онови сторінку й увійди знову';
+  const UNKNOWN_ITEM = 'Невідома річ. Онови сторінку';
+  const CHANGED = 'Ціну вже змінили. Онови сторінку';
+  const UNSURE = 'Невідомо, чи збережено. Онови сторінку й перевір ціну';
+  const BAD_PRICE = 'Ціна має бути цілим числом від 1 до 1 000 000';
+  const BAD_SALE = 'Акційна ціна має бути меншою за звичайну';
+
+  /** Лонгслів без документа в базі: ціни з реєстру, акція вимкнена. */
+  const SEEN: StoredPrice = { regular: 3200, salePrice: 3000, saleOn: false };
+  const SALE = { regular: '3 200', salePrice: '3000', saleOn: true };
+
+  let docs: Record<string, unknown>[];
+
+  const save = (input: unknown = SALE, seen: unknown = SEEN, unitId: unknown = 'DROP02-LONG') =>
+    savePriceAction(unitId as string, input as typeof SALE, seen as StoredPrice);
+
+  const refused = (message: string) => ({ ok: false, message });
+
+  beforeEach(() => {
+    docs = [];
+    vi.mocked(getDb).mockResolvedValue(fakeDb([], [], { prices: docs }));
+    vi.mocked(updateTag).mockClear();
+    vi.mocked(revalidateTag).mockClear();
+    jar.set('admin', createSession(PASSWORD, SECRET, new Date()));
+  });
+
+  it('успіх створює документ і одразу скидає кеш цін', async () => {
+    expect(await save()).toEqual({
+      ok: true,
+      price: { regular: 3200, salePrice: 3000, saleOn: true },
+    });
+
+    expect(docs).toEqual([{ _id: 'DROP02-LONG', regular: 3200, salePrice: 3000, saleOn: true }]);
+    expect(updateTag).toHaveBeenCalledTimes(1);
+    expect(updateTag).toHaveBeenCalledWith('prices');
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it('після запису всі розміри лонгсліва коштують 3000', async () => {
+    await save();
+
+    const prices = priceList(PRODUCTS.DROP02, await readPrices(await getDb()));
+    for (const key of ['LONG_M', 'LONG_L', 'LONG_XL']) {
+      expect(prices[key]).toEqual({ regular: 3200, current: 3000 });
+    }
+    expect(prices.TEE_M).toEqual({ regular: 2600, current: 2600 });
+  });
+
+  it('повторний запис оновлює той самий документ', async () => {
+    await save();
+    await save(
+      { regular: '3400', salePrice: '', saleOn: false },
+      { regular: 3200, salePrice: 3000, saleOn: true },
+    );
+
+    expect(docs).toEqual([{ _id: 'DROP02-LONG', regular: 3400, salePrice: null, saleOn: false }]);
+  });
+
+  it.each([undefined, 'підроблена'])('без входу (%j) — ні читання, ні запису', async (token) => {
+    jar.clear();
+    if (token) jar.set('admin', token);
+
+    expect(await save()).toEqual(refused(SESSION_ENDED));
+    // Вхід перевіряється першим: навіть сміття замість аргументів нічого не розповідає.
+    expect(await save(null, null, null)).toEqual(refused(SESSION_ENDED));
+    expect(getDb).not.toHaveBeenCalled();
+    expect(docs).toEqual([]);
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it.each(['NOPE', 'DROP02', '', null, { $ne: null }, ['DROP02-LONG']])(
+    'невідома річ %j — без запису',
+    async (unitId) => {
+      expect(await save(SALE, SEEN, unitId)).toEqual(refused(UNKNOWN_ITEM));
+      expect(getDb).not.toHaveBeenCalled();
+      expect(docs).toEqual([]);
+      expect(updateTag).not.toHaveBeenCalled();
+    },
+  );
+
+  it('звичайна ціна 2900 з увімкненою акційною 3000 відхиляється', async () => {
+    expect(await save({ regular: '2900', salePrice: '3000', saleOn: true })).toEqual(
+      refused(BAD_SALE),
+    );
+    expect(docs).toEqual([]);
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it.each(['1', '1000000'])('межа %s приймається', async (regular) => {
+    expect((await save({ regular, salePrice: '', saleOn: false })).ok).toBe(true);
+    expect(docs).toMatchObject([{ regular: Number(regular) }]);
+  });
+
+  it.each([
+    { regular: '1000001', salePrice: '', saleOn: false },
+    { regular: 3200, salePrice: '', saleOn: false },
+    null,
+  ])('негодящий ввід %j — без запису', async (input) => {
+    expect(await save(input)).toEqual(refused(BAD_PRICE));
+    expect(docs).toEqual([]);
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it('застарілі значення форми нічого не міняють', async () => {
+    const current = { _id: 'DROP02-LONG', regular: 3300, salePrice: 3000, saleOn: false };
+    docs.push({ ...current });
+
+    // SEEN — з того часу, коли документа ще не було: інший пристрій його створив.
+    expect(await save()).toEqual(refused(CHANGED));
+    expect(docs).toEqual([current]);
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null, 'seen', {}, { ...SEEN, regular: '3200' }])(
+    'значення форми %j — без запису й без винятку',
+    async (seen) => {
+      expect(await savePriceAction('DROP02-LONG', SALE, seen as StoredPrice)).toEqual(
+        refused(CHANGED),
+      );
+      expect(docs).toEqual([]);
+      expect(updateTag).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['помилка запису', async () => ({ collection: () => ({
+      findOne: async () => null,
+      insertOne: async () => {
+        throw new Error('db down');
+      },
+    }) }) as unknown as Db],
+    ['немає зв’язку з базою', async (): Promise<Db> => {
+      throw new Error('db down');
+    }],
+  ])('%s — невідомо, чи збережено', async (_name, db) => {
+    vi.mocked(getDb).mockImplementation(db);
+
+    expect(await save()).toEqual(refused(UNSURE));
+    expect(revalidateTag).toHaveBeenCalledTimes(1);
+    expect(revalidateTag).toHaveBeenCalledWith('prices', 'max');
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalled();
   });
 });
