@@ -47,3 +47,9 @@ Task 2.2: minor (deferred): PriceForm.tsx - фокус не переходить
 Task 2.2: minor (deferred): PriceForm.tsx - ReloadButton залежить від слів «Онови сторінку» в тексті
 Task 2.2: note for 3.1: завершений вхід, неактивні кнопки під час запиту, фокус перемикача, остаточні відступи
 Task 2.2: complete (commits 18c78fc..74d09ce, review clean)
+Task 2.3: implemented (fa06b59..5c1c0ec), review pending
+Task 2.3: review round 1 - Important: блокування після непевного «+» зникало, якщо одночасно змінювали інший розмір і друкували в полі; відтворено рев'юером
+Ruling: «Було X» рахується від відповіді бази, а число на відкритій сторінці не оновлюється саме - запис від нього не залежить - якщо помилка, додати оновлення при поверненні на вкладку
+Task 2.3: note for 3.1: два розміри одночасно, один без зв'язку, друк у полі; ширина 360px і кнопки від 44px
+Task 2.3: fix round 1 implemented (5c1c0ec..3677390), re-review pending
+Task 2.3: complete (commits fa06b59..3677390, review clean after 1 fix round)
